@@ -4,6 +4,7 @@ pikkumies/local/
 # marker and the build lock (ADR-0033).
 pikkumies/hermes/
 pikkumies/hermes.broken-*/
+pikkumies/hermes.refused-v*-????????T??????Z/
 pikkumies/include/.hermes-ready
 pikkumies/include/.hermes-build.lock
 pikkumies/memory/*
