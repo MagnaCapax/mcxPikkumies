@@ -22,7 +22,7 @@ class HermesWait
      * HermesInstall::building(). $write($text) prints; $log: the build log, whose last line the progress shows; $tty:
      * redraw one line in place. $sleep($seconds) and $now() are test seams (sleep and time by default).
      */
-    public static function run($status, callable $ready, callable $building, callable $write, $log, $tty, callable $sleep = null, callable $now = null)
+    public static function run($status, callable $ready, callable $building, callable $write, $log, $tty, ?callable $sleep = null, ?callable $now = null)
     {
         $sleep = $sleep ?: 'sleep';
         $now = $now ?: 'time';

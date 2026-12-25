@@ -125,7 +125,7 @@ class StreamProgress
      * the run as not made. Said or not, the error is never lost: heldError() has it, releaseError() says it (ADR-0109:
      * errors always print).
      */
-    public function finishRun($exitCode, callable $hold = null)
+    public function finishRun($exitCode, ?callable $hold = null)
     {
         if ($this->buf !== '' && !$this->skipping) {
             $this->line($this->buf);

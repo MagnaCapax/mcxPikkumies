@@ -47,7 +47,7 @@ class DrivesPass
      * Decides an ended pass. $d: the drive's parsed SMART now, or null when it is not listed (gone). True when a
      * verdict was recorded by this call.
      */
-    public function settle($key, array $d = null)
+    public function settle($key, ?array $d = null)
     {
         $start = $this->open($key);
         $dir = $this->store->dir($key);

@@ -45,7 +45,7 @@ class ReportKit
         return ReportLint::run($doc);
     }
 
-    public static function html(array $doc, array $lint = null)
+    public static function html(array $doc, ?array $lint = null)
     {
         return ReportHtml::render($doc, $lint !== null ? $lint : ReportLint::run($doc));
     }

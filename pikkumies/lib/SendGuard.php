@@ -30,7 +30,7 @@ class SendGuard
      * $alone: optional callable($id) -> true when this plain send goes out without a question (an automatic ticket the
      * person's setting allows, ADR-0100); it throws CliError to block. Only /ticket passes one.
      */
-    public static function main($word, $script, callable $question, array $also = [], callable $alone = null)
+    public static function main($word, $script, callable $question, array $also = [], ?callable $alone = null)
     {
         $d = self::decide((string) stream_get_contents(STDIN), $word, $script, $question, $also, $alone);
         if ($d !== null) {
@@ -40,7 +40,7 @@ class SendGuard
     }
 
     /** The answer to one payload (see main), or null for no opinion. */
-    public static function decide($stdin, $word, $script, callable $question, array $also = [], callable $alone = null)
+    public static function decide($stdin, $word, $script, callable $question, array $also = [], ?callable $alone = null)
     {
         $block = function ($why) {
             return ['action' => 'block', 'message' => "Pikkumies safety: $why Not run."];

@@ -66,7 +66,7 @@ class ConfigureSettings
     }
 
     /** Parse the text form of a value and make the change (ConfigureChange::apply). */
-    public static function set($key, $text, $file = null, array $config = null, $log = null)
+    public static function set($key, $text, $file = null, ?array $config = null, $log = null)
     {
         if (ConfigureTiers::rule($key) === null) {
             throw new CliError("$key is not a Pikkumies setting; nothing was changed", 'review lists the settings');

@@ -19,7 +19,7 @@ class DrivesStore
     private $telemetry;
 
     /** $telemetry: ['record' => fn(source, fields), 'series' => fn(source, field, days)]; null loads the shared store. */
-    public function __construct($localDir, array $telemetry = null)
+    public function __construct($localDir, ?array $telemetry = null)
     {
         $this->root = rtrim($localDir, '/') . '/drives';
         $this->telemetry = $telemetry !== null ? $telemetry : self::sharedTelemetry(rtrim($localDir, '/'));

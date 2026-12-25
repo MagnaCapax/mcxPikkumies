@@ -12,7 +12,7 @@ class TranscribeInstall
 {
     const BUILD_SECONDS = 7200; // 2 h ceiling on the whisper.cpp build itself
 
-    public static function run(array $args, array $opt, array $pins = null, $localDir = null)
+    public static function run(array $args, array $opt, ?array $pins = null, $localDir = null)
     {
         $model = isset($opt['model']) && $opt['model'] === 'small' ? 'small' : 'base';
         $pins = $pins !== null ? $pins : self::defaultPins();

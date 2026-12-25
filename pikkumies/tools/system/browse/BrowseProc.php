@@ -13,7 +13,7 @@ class BrowseProc
      * failure. setsid does not fork here: a background job of a non-interactive sh is not a group leader, so $! is the
      * program itself. $env: the complete environment (env -i), or null to inherit.
      */
-    public function spawn(array $argv, $log, array $env = null)
+    public function spawn(array $argv, $log, ?array $env = null)
     {
         $cmd = $env === null ? $argv : array_merge(['env', '-i'], self::envWords($env), $argv);
         $line = 'setsid ' . ToolProc::line($cmd) . ' >> ' . escapeshellarg($log) . ' 2>&1 < /dev/null & echo $!';
@@ -24,7 +24,7 @@ class BrowseProc
     }
 
     /** Run $argv to the end (at most $seconds), with $env as the complete environment when given. ['code', 'out', 'err']. */
-    public function run(array $argv, array $env = null, $seconds = 30, $stdin = null)
+    public function run(array $argv, ?array $env = null, $seconds = 30, $stdin = null)
     {
         $cmd = array_merge(['timeout', '-k', '5', (string) (int) $seconds], $env === null ? [] : array_merge(['env', '-i'], self::envWords($env)), $argv);
         $p = proc_open('exec ' . ToolProc::line($cmd), [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);

@@ -139,7 +139,7 @@ class BackupStatus
     }
 
     /** Methods from known config files that exist ($home replaces ~). */
-    public static function configFiles($home, array $files = null)
+    public static function configFiles($home, ?array $files = null)
     {
         $out = [];
         foreach ($files !== null ? $files : self::CONFIG_FILES as $f) {

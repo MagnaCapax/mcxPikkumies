@@ -41,7 +41,7 @@ class TicketDraft
      * a given one is remembered once the draft is saved. $by and $bundle: 'user' and null for a draft from the user's
      * words; ticket bundle passes 'agent' or 'user' and what it collected. @return array the record the draft verb prints
      */
-    public static function create($subject, $message, $email, $priority, $service, array $files, $now, $stateDir = null, $by = 'user', array $bundle = null)
+    public static function create($subject, $message, $email, $priority, $service, array $files, $now, $stateDir = null, $by = 'user', ?array $bundle = null)
     {
         if (!in_array($by, ['user', 'agent'], true)) {
             throw new CliError('a ticket is drafted by the user or by the agent', 'pass --by user or --by agent');

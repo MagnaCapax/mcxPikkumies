@@ -31,7 +31,7 @@ class TransmissionRpc
 
     /** $username/$secret: sent as HTTP Basic auth on every request when $secret is not null (a
      * TransmissionSecret; its usable() throws when nothing is stored, its reject() marks a 401). */
-    public function __construct($url, $unixSocket, $timeout, $username = '', TransmissionSecret $secret = null)
+    public function __construct($url, $unixSocket, $timeout, $username = '', ?TransmissionSecret $secret = null)
     {
         $this->url = $url;
         $this->unixSocket = (string) $unixSocket;

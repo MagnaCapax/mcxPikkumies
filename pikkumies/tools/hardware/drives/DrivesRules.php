@@ -50,7 +50,7 @@ class DrivesRules
      * $prev: the previous finished pass's end event, or null. Returns [verdict, reason, code]; the codes are stored
      * with the end event (read-errors enables --fix-unreadable, regrow asks for the second pass).
      */
-    public static function verdict(array $pass, array $pre = null, array $post = null, array $prev = null, $now = 0)
+    public static function verdict(array $pass, ?array $pre = null, ?array $post = null, ?array $prev = null, $now = 0)
     {
         if (empty($pass['completed'])) {
             if (!empty($pass['bb_over']) || !empty($pass['gone'])) {
@@ -92,7 +92,7 @@ class DrivesRules
     }
 
     /** The pass consumed spares on defects that were there (pending or uncorrectable before it, or read errors in it). */
-    public static function surfaced(array $pass, array $pre = null, array $post = null)
+    public static function surfaced(array $pass, ?array $pre = null, ?array $post = null)
     {
         $grew = $pre !== null && $post !== null ? self::delta($pre, $post, 'realloc') : null;
         return $grew !== null && $grew > 0 && ((int) $pre['pending'] + (int) $pre['uncorrectable'] > 0 || (int) $pass['r'] > 0);

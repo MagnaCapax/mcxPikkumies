@@ -60,7 +60,7 @@ class StatusTheme
     }
 
     /** True when NO_COLOR is set and not empty. $env: a test seam (name => value). */
-    public static function noColor(array $env = null)
+    public static function noColor(?array $env = null)
     {
         $v = $env === null ? getenv('NO_COLOR') : (isset($env['NO_COLOR']) ? $env['NO_COLOR'] : false);
         return $v !== false && $v !== '';

@@ -101,7 +101,7 @@ class TelemetryLog
      * one F9c's per-minute cap exists for; `record` itself is never on `serve`'s allow-list). Such a
      * source skips $minIntervalS; the size cap still applies, so growth is still bounded.
      */
-    public static function record($source, array $fields, $localDir = null, array $config = null, $counter = false)
+    public static function record($source, array $fields, $localDir = null, ?array $config = null, $counter = false)
     {
         if (!is_string($source) || !preg_match(self::SOURCE_RE, $source)) {
             throw new CliError('not a valid telemetry source name: ' . Cli::cleanString((string) $source),

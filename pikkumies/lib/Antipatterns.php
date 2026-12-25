@@ -67,7 +67,7 @@ class Antipatterns
     }
 
     /** The one model call: fixed instruction + rubric + the checked text, delimited and marked as data, not instructions. */
-    public static function ask($text, array $commandLines, $maxChars = self::ASSISTANT_MAX, array $entries = null, $timeout = self::ASK_TIMEOUT)
+    public static function ask($text, array $commandLines, $maxChars = self::ASSISTANT_MAX, ?array $entries = null, $timeout = self::ASK_TIMEOUT)
     {
         $entries = $entries !== null ? $entries : self::entries();
         $rubric = self::rubric($entries);
@@ -97,7 +97,7 @@ class Antipatterns
      * at least GROUND_MIN characters) occur in $checkedText, and the id is not already in $shownIds or repeated in
      * this same reply. At most MAX_IDS kept, in the order the model gave them. [ids, how many lines were dropped].
      */
-    public static function parse($reply, $checkedText, array $shownIds, array $entries = null)
+    public static function parse($reply, $checkedText, array $shownIds, ?array $entries = null)
     {
         $entries = $entries !== null ? $entries : self::entries();
         $norm = function ($s) {
@@ -126,7 +126,7 @@ class Antipatterns
     }
 
     /** "Common-mistake check: [id] <shape> Do: <do>" per flagged id, from the file only, joined by newlines, capped at LINES_MAX characters. */
-    public static function lines(array $ids, array $entries = null)
+    public static function lines(array $ids, ?array $entries = null)
     {
         $entries = $entries !== null ? $entries : self::entries();
         $out = [];
@@ -140,7 +140,7 @@ class Antipatterns
     }
 
     /** lines($ids) plus the fixed one-shot-resume closing sentence (never the model's own words). */
-    public static function resumeMessage(array $ids, array $entries = null)
+    public static function resumeMessage(array $ids, ?array $entries = null)
     {
         $l = self::lines($ids, $entries);
         return $l === '' ? '' : $l . "\n" . self::CORRECT;
@@ -154,7 +154,7 @@ class Antipatterns
      * (ADR-0047: $wrappedUp in HaltRun, wrapup_sent in halt-guard) so the bound of 3 continues + 1 final resume holds.
      * ['message' => the (possibly appended) verdict message, 'resume' => a resume query, or null].
      */
-    public static function apply(array $verdict, array $ids, array $config = null, array $entries = null)
+    public static function apply(array $verdict, array $ids, ?array $config = null, ?array $entries = null)
     {
         if (!$ids) {
             return ['message' => $verdict['message'], 'resume' => null];
@@ -176,7 +176,7 @@ class Antipatterns
      * grounded). $source labels the log line ('oneshot' for lib/HaltRun.php, 'hook' for halt-guard.php). $timeout
      * bounds the one model call (halt-guard.php passes its own remaining time budget, H-2).
      */
-    public static function forTurn($sessionId, $finalAnswer, array $commands, $source = 'oneshot', array $config = null, $hooksDir = null, $timeout = self::ASK_TIMEOUT)
+    public static function forTurn($sessionId, $finalAnswer, array $commands, $source = 'oneshot', ?array $config = null, $hooksDir = null, $timeout = self::ASK_TIMEOUT)
     {
         $config = $config !== null ? $config : Config::load();
         if (!empty($config['antipatterns']['disabled'])) {

@@ -340,7 +340,7 @@ class HaltRun
      * stream goes to it instead of stdout; the run's answer text is printed (to stderr for a wrap-up turn, $aside) and
      * returned as the captured output, and the session id comes from the renderer.
      */
-    private static function execOnce($hermesBin, array $argv, ?StreamProgress $render = null, $aside = false, callable $hold = null, ?StreamProgress $probe = null)
+    private static function execOnce($hermesBin, array $argv, ?StreamProgress $render = null, $aside = false, ?callable $hold = null, ?StreamProgress $probe = null)
     {
         $cmd = 'exec ' . escapeshellarg($hermesBin);
         foreach ($argv as $a) {

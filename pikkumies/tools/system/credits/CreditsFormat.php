@@ -126,7 +126,7 @@ class CreditsFormat
     }
 
     /** True when the first set of LC_ALL, LC_CTYPE, LANG names UTF-8. $env: a test seam (name => value). */
-    public static function utf8Locale(array $env = null)
+    public static function utf8Locale(?array $env = null)
     {
         foreach (['LC_ALL', 'LC_CTYPE', 'LANG'] as $name) {
             $v = $env === null ? getenv($name) : (isset($env[$name]) ? $env[$name] : false);

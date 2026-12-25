@@ -175,7 +175,7 @@ class Launch
     }
 
     /** ['run', $args] with the one-shot options when $args carry a question (--query= or --query-file=), else none. */
-    private static function prompt(array $args, array $switches = null)
+    private static function prompt(array $args, ?array $switches = null)
     {
         return ['run', $args, self::hasQuestion($args) ? ($switches === null ? ['noProgress' => false, 'stats' => false] : $switches) : null];
     }

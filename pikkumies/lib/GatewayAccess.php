@@ -41,7 +41,7 @@ class GatewayAccess
      * $env: name => value (null: this process's environment). $configs: the config.yaml texts, false for a file that
      * exists but cannot be read (null: the user's and the managed config.yaml beside HERMES_HOME).
      */
-    public static function gated($platform, $sender, array $env = null, array $configs = null)
+    public static function gated($platform, $sender, ?array $env = null, ?array $configs = null)
     {
         $platform = strtolower(trim((string) $platform));
         $sender = trim((string) $sender);

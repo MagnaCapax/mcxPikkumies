@@ -109,7 +109,7 @@ class HookPending
      * Take one pending item: ['text', 'holds'] or null (none, a symlink, its lock busy, or $accept refused it, which
      * leaves it pending). Read and removed under the lock, so parallel callers get it exactly once.
      */
-    public static function take($localDir, array $u, $hash, $kind, callable $accept = null)
+    public static function take($localDir, array $u, $hash, $kind, ?callable $accept = null)
     {
         $f = HookAsync::path($localDir, $u, $hash, '');
         $file = "$f.$kind.json";

@@ -32,7 +32,7 @@ class EternalChild
      * returns its exit code, 128 + signal when a signal ended it, -1 when it could not start. $stopping() true starts
      * the bounded stop. $spare, $uid, $proc and $grace are test seams.
      */
-    public static function run($command, callable $stopping, array $spare = null, $uid = null, $proc = '/proc', $grace = self::GRACE)
+    public static function run($command, callable $stopping, ?array $spare = null, $uid = null, $proc = '/proc', $grace = self::GRACE)
     {
         if ($spare === null) {
             $spare = call_user_func_array('array_merge', array_values(Detect::KNOWN_APPS));
