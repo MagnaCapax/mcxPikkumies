@@ -11,7 +11,7 @@ function boundedStopStat($pid, $comm, $ppid, $start, $state = 'S')
 }
 
 /** A resident fixture: a copy of the runtime, a Hermes script made from $hermesBody, and the runner that starts it. */
-function boundedStopFixture($hermesBody)
+function boundedStopFixture($hermesBody, array $services = ['jellyfin'])
 {
     $root = testTempDir('eternal-bounded-stop');
     $source = dirname(__DIR__) . '/pikkumies';
@@ -30,9 +30,11 @@ function boundedStopFixture($hermesBody)
     $hermes = $root . '/hermes/.hermes/bin/hermes';
     file_put_contents($hermes, "#!/bin/sh\nD='" . $root . "'\n" . $hermesBody);
     chmod($hermes, 0700);
-    // A process named like a known service, as an agent may start one from inside its window. Not a torrent client's name:
-    // test machines also run other suites that stop those by name, and such a stop ended a fixture of that name in 4 of 9 runs.
-    symlink(trim((string) shell_exec('command -v sleep')), $root . '/jellyfin');
+    // A named script keeps its /proc comm even where a multi-call sleep refuses other names.
+    foreach ($services as $name) {
+        file_put_contents($root . '/' . $name, "#!/bin/sh\nwhile :; do sleep 1; done\n");
+        chmod($root . '/' . $name, 0700);
+    }
     file_put_contents($root . '/runner.php', '<?php foreach (glob(__DIR__ . "/lib/*.php") as $file) require_once $file; HermesInstall::$root = __DIR__; Eternal::$hostMarker = __DIR__ . "/enabled"; Update::$crontab = "/bin/false"; Config::acceptTerms(); HermesInstall::markVerified(HermesInstall::head()); EternalRecord::write("pm2", EternalRecord::initial()); require __DIR__ . "/bin/pikkumies";');
     return $root;
 }
@@ -152,9 +154,9 @@ return [
                 foreach ($pids as $name => $pid) {
                     check($pid > 1 && OwnProcs::started($pid) !== null, "fixture $name is not running");
                 }
-                if (OwnProcs::started(boundedStopPid($root, 'service')) === null) {
-                    skip('the fixture service did not start (sleep is not a plain program here)');
-                }
+                $service = boundedStopPid($root, 'service');
+                $started = OwnProcs::started($service);
+                check($service > 1 && $started !== null, 'fixture service is not running');
                 posix_kill(proc_get_status($process)['pid'], SIGTERM);
                 $took = boundedStopWait($process, EternalChild::GRACE * 3);
                 check(!proc_get_status($process)['running'], 'the resident did not end within three times the grace');
@@ -167,8 +169,7 @@ return [
                 foreach ($pids as $name => $pid) {
                     check(OwnProcs::started($pid) === null, "the $name process is still running after the stop");
                 }
-                $client = boundedStopPid($root, 'service');
-                check(OwnProcs::started($client) !== null, 'the known service started under Hermes was ended');
+                check(OwnProcs::started($service) === $started, 'the known service started under Hermes was ended');
                 check(is_file($root . '/local/eternals/pm2.stop'), 'the stop marker was not written');
                 check(is_file($root . '/local/eternals/pm2'), 'a signalled stop must keep the window record');
             });
@@ -271,18 +272,12 @@ return [
             skip('needs pcntl');
         }
         $body = "trap '' TERM HUP\necho \$\$ > \"\$D/pid-hermes\"\n";
-        foreach (['rtorrent' => 'a', 'rtorrent main' => 'b', 'rclone' => 'c', 'jellyfin' => 'd'] as $name => $key) {
+        $services = ['rtorrent' => 'a', 'rtorrent main' => 'b', 'rclone' => 'c', 'jellyfin' => 'd'];
+        foreach ($services as $name => $key) {
             $body .= "\"\$D/$name\" 300 &\necho \$! > \"\$D/pid-app$key\"\n";
         }
         $body .= "sh -c 'trap \"\" TERM HUP; echo \$\$ > \"\$0/pid-child\"; while :; do sleep 1; done' \"\$D\" &\nsleep 1\necho ready > \"\$D/ready\"\nwhile :; do sleep 1; done\n";
-        $root = boundedStopFixture($body);
-        // Scripts, not links to sleep: where sleep is a multi-call program it runs only under its own name. A script's
-        // process name is its file name, so each one is seen as rtorrent, "rtorrent main", rclone or jellyfin.
-        @unlink($root . '/jellyfin');
-        foreach (['rtorrent', 'rtorrent main', 'rclone', 'jellyfin'] as $name) {
-            file_put_contents($root . '/' . $name, "#!/bin/sh\nwhile :; do sleep 1; done\n");
-            chmod($root . '/' . $name, 0700);
-        }
+        $root = boundedStopFixture($body, array_keys($services));
         $process = null;
         try {
             testWithEnv(['HOME' => $root . '/home', 'PIKKUMIES_KEY' => 'fixture-key'], function () use ($root, &$process) {
