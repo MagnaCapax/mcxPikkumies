@@ -198,8 +198,8 @@ return [
     'hermes sessions: the installed Hermes still has the sessions and telemetry keys we set' => function () {
         $src = testHermesSource();
         $py = (string) file_get_contents($src . '/hermes_cli/config_defaults.py');
-        check(preg_match('/"sessions": \{.*?"auto_prune": True,.*?"retention_days": \d+,/s', $py) === 1, 'Hermes sessions.auto_prune / retention_days moved');
-        check(preg_match('/"shared_metrics": \{\s*"enabled": False,.*?"send": False,/s', $py) === 1, 'Hermes telemetry defaults changed');
+        check(preg_match('/"sessions": \{[^}]*"auto_prune": False,[^}]*"retention_days": \d+,/', $py) === 1, 'Hermes sessions pruning is no longer opt-in or retention_days moved');
+        check(preg_match('/"shared_metrics": \{\s*"enabled": False,[^}]*"send": False,/', $py) === 1, 'Hermes telemetry defaults changed');
     },
     'settings: paths shown to the user are absolute with the home written as ~, never a bare local/ fragment (GH #6)' => function () {
         $old = getenv('HOME');
