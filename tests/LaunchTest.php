@@ -12,6 +12,11 @@ return [
             check($cmd === 'help' && $args === [], "$w misrouted: " . json_encode([$cmd, $args]));
         }
     },
+    'launch: help gives a quoted question that starts a chat' => function () {
+        list($code, $help) = runPhp(dirname(__DIR__) . '/pikkumies/bin/pikkumies', ['--help']);
+        check($code === 0 && preg_match('/^ +pikkumies "([^"\r\n]+)"$/m', $help, $match), 'missing copyable prompt');
+        check(Launch::route(['pikkumies', $match[1]]) === ['run', ['chat', '--query=' . $match[1]]], 'example must open a chat');
+    },
     'launch: a known subcommand wins, and its own words pass through unchanged' => function () {
         foreach (['install', 'update', 'post-update', 'detect', 'doctor', 'generate', 'cron-tick', 'docs-fill'] as $w) {
             list($cmd, $args) = Launch::route(['pikkumies', $w]);

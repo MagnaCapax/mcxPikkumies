@@ -1,6 +1,6 @@
 # mcxPikkumies
 
-A small helper agent that lives on the Linux machine it looks after — a server, or a desktop. Ask it in plain words to check disk space, fix a stuck app, add a torrent, look after containers or backups, or explain what is going on, and it does the work with tools built for that, asking before it deletes anything. Its first home is the PMSS seedbox platform; it runs on other Linux machines with your own model provider.
+Pikkumies is an AI assistant that runs on your Linux server or desktop. Ask it to check disk space, fix a stuck app, add a torrent or look after backups. It works on PMSS seedboxes and on other Linux machines with your own model provider.
 
 ## Install
 
@@ -15,6 +15,7 @@ Then:
 ```sh
 pikkumies doctor    # the model provider, your key (masked), credits, and whether the agent runtime is ready
 pikkumies           # start a session
+pikkumies "How much disk space do I have left?"
 pikkumies configure # review your settings and change them with the agent
 ```
 
@@ -33,7 +34,7 @@ bash install-pikkumies.sh # the installer again: it updates an existing install
 
 The agent runtime (Hermes) is updated separately, when you choose: `/update` inside a session, or `pikkumies run update` with no session open. Updates follow releases; to follow every change on `main` instead, install with `--channel=git/main` or run `pikkumies configure` ([docs/install.md](docs/install.md)). To stop the daily update, set `autoUpdate.disabled` in `~/pikkumies/local/config.php`. An update never touches your settings, lessons or sessions; if you edited a shipped file, it stops and names the file. Details in [docs/install.md](docs/install.md), section Update.
 
-**Experimental:** Pikkumies is early software. Keep backups of anything that matters. It does the work you ask for without asking you questions; a delete, send or exposure that cannot be taken back runs only when your own words cover it, and is otherwise refused and reported in its answer. It can still be wrong, so check the results that matter to you.
+**Experimental.** Keep backups of anything that matters. Pikkumies can delete files you ask it to remove without a second prompt. If its [safety review](docs/adr/0101-refuse-and-report-never-ask.md) cannot verify that your request covers an irreversible deletion, it skips that step and explains why. It can still make mistakes.
 
 **Compatibility:** we aim never to break existing installs, but Pikkumies is changing fast right now. We cannot promise when it will settle, or that an update will never break something that worked before.
 
@@ -56,7 +57,7 @@ The agent runtime (Hermes) is updated separately, when you choose: `/update` ins
 - Longer research questions: [deep research](pikkumies/tools/research/deep-research/README.md)
 - A checkpoint note per session, so a task spanning several turns or a restart is not re-investigated from scratch: [scratchpad](pikkumies/tools/session/scratchpad/README.md)
 - Sending Pulsed Media a problem report with the conversation, locked so only Pulsed Media can read it; it is sent only when you asked for it, and, only if you turn it on, Pikkumies now and then asks whether you want to send one; when a session shows a problem in Pikkumies or in Pulsed Media's services or documentation, it says once at the end of its answer that you can send it: [feedback](pikkumies/tools/system/feedback/README.md). For anything private use this, not Hermes' `/debug`, which uploads to a public paste site; `/debug local` shows the report without uploading.
-- Opening a Pulsed Media support ticket with your AI key, from what you say and the files you name; it is sent only when you asked for a ticket, and the answer shows what was sent: [ticket](pikkumies/tools/system/ticket/README.md).
+- [Support tickets](pikkumies/tools/system/ticket/README.md) can include diagnostics and your conversation. When stuck, Pikkumies can send one automatically on Pulsed Media servers by default. Turn this off with `ticket.auto off` in `pikkumies configure`. Elsewhere, automatic tickets are off by default.
 
 It is not only for server work: it answers general questions and investigates too.
 

@@ -975,6 +975,7 @@ switch ($cmd) {
         out('       pikkumies [run [hermes args...]]           plain interactive session');
         out('       pikkumies run update                       update Hermes with its own updater (separate from `pikkumies update`)');
         out('       pikkumies <free text>                      start a session with that as the first prompt');
+        out('       pikkumies "How much disk space do I have left?"');
         out('       pikkumies -- <free text>                   force a prompt even if it starts with a subcommand name');
         out('       pikkumies -m <model> [free text]           a session with that model (also --model, and --reasoning <level>)');
         out('       pikkumies --prompt-file FILE|-             the first prompt from a file, or from stdin with - (for long prompts)');

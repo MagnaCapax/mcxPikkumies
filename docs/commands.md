@@ -28,7 +28,7 @@
 
 Any number of `pikkumies` instances can run at once in one account: they share `HERMES_HOME` on purpose (so sessions, memory and auth live in one place) and Hermes itself is built for several writers at a time; everything *pikkumies* regenerates on every run is written under a lock or through an atomic rename, so two instances starting together never race each other (ADR-0022).
 
-To keep several sessions one keystroke away, add aliases to your `~/.bashrc` (the installer does not add them):
+For shortcuts to several sessions, put these aliases in `~/.bashrc.user` on PMSS, where updates replace `~/.bashrc`. On other Bash systems, use `~/.bashrc`.
 
 ```sh
 alias pm1='pikkumies tmux 1'
