@@ -251,9 +251,12 @@ return [
         $out = [];
         foreach (['answer' => ['raw', "1\r", "2\r"], 'silence' => ['raw', "1\r", ''], 'half-typed' => ['cooked', '1', "2\r"]] as $case => $c) {
             list($mode, $before, $answer) = $c;
-            $p = @proc_open([PHP_BINARY, "$tmp/child.php", $mode], [0 => ['pty'], 1 => ['pty'], 2 => ['pipe', 'w']], $pp);
+            // PHP 7.3 needs a string command. Replace the shell so the child owns the terminal.
+            $command = 'exec ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tmp/child.php") . ' ' . escapeshellarg($mode);
+            $p = @proc_open($command, [0 => ['pty'], 1 => ['pty'], 2 => ['pipe', 'w']], $pp);
             if (!is_resource($p)) {
                 testRmTree($tmp);
+                check(getenv('GITHUB_ACTIONS') !== 'true', 'CI must provide a pty');
                 skip('this PHP cannot open a pty');
             }
             $err = '';
