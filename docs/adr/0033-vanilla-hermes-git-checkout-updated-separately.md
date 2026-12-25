@@ -218,3 +218,8 @@ Check the installed skill names, runtime assumptions, session defaults, cron and
 The launcher smoke tests use a dummy key and a loopback endpoint because even local commands require a configured key.
 Run the pinned rffmpeg install independently so an upstream Hermes outage cannot hide a media regression.
 Both jobs require a successful test process and zero skips. Ordinary offline runs still report missing prerequisites.
+
+The upstream updater can move beyond the checked browser release. A successful upstream update followed by the
+ADR-0077 refusal must name the existing install remedy. Live install verifies another launch is refused, explicitly
+reinstalls, checks the original commit and starts again. Other update failures still fail CI. No automatic rollback
+is added to user accounts.

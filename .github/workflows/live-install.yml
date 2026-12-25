@@ -55,7 +55,7 @@ jobs:
           php pikkumies/bin/pikkumies install --name=CI --accept-terms --telemetry=off < /dev/null
           test -s pikkumies/local/hermes-managed/config.yaml
       - name: Wait for the Hermes build
-        run: |
+        run: &waitForBuild |
           for i in $(seq 1 180); do
             grep -qE ': ready|failed' pikkumies/local/install.log 2>/dev/null && break
             sleep 10
@@ -73,10 +73,43 @@ jobs:
       - name: Hermes starts through Pikkumies (start check included)
         env: *offline
         run: php pikkumies/bin/pikkumies run skills list < /dev/null
-      - name: Update through Pikkumies, then check again
+      - name: Update through Pikkumies and check the browser guard
+        id: update
+        env: *offline
+        shell: bash
+        run: |
+          git -C pikkumies/hermes rev-parse HEAD > "$RUNNER_TEMP/checked"
+          if php pikkumies/bin/pikkumies run update --yes < /dev/null > "$RUNNER_TEMP/update" 2>&1; then
+            cat "$RUNNER_TEMP/update"
+            exit 0
+          else
+            status=$?
+            cat "$RUNNER_TEMP/update"
+            test "$status" = 1
+          fi
+          # ADR-0077: the upstream updater can cross the last supported browser release.
+          grep -F 'Update complete!' "$RUNNER_TEMP/update"
+          grep -F 'Hermes no longer has the config key browser.restrict_evaluate' "$RUNNER_TEMP/update"
+          grep -F 'run `pikkumies install` to rebuild Hermes' "$RUNNER_TEMP/update"
+          if php pikkumies/bin/pikkumies run skills list < /dev/null > "$RUNNER_TEMP/refusal"; then exit 1; fi
+          grep -F 'browser.restrict_evaluate' "$RUNNER_TEMP/refusal"
+          echo 'rebuild=true' >> "$GITHUB_OUTPUT"
+      - name: Reinstall the checked release after a refused upgrade
+        if: steps.update.outputs.rebuild == 'true'
         env: *offline
         run: |
-          php pikkumies/bin/pikkumies run update --yes < /dev/null
+          mv pikkumies/local/install.log "$RUNNER_TEMP/first-install.log"
+          php pikkumies/bin/pikkumies install --name=CI --accept-terms --telemetry=off < /dev/null
+      - name: Wait for recovery
+        if: steps.update.outputs.rebuild == 'true'
+        run: *waitForBuild
+      - name: Verify the resulting checkout starts and stays clean
+        env: *offline
+        run: |
+          if [ "${{ steps.update.outputs.rebuild }}" = true ]; then
+            test "$(git -C pikkumies/hermes rev-parse HEAD)" = "$(cat "$RUNNER_TEMP/checked")"
+          fi
+          php pikkumies/bin/pikkumies run skills list < /dev/null
           php pikkumies/bin/pikkumies doctor
           test -z "$(git -C pikkumies/hermes status --porcelain)"
           test ! -e "$HOME/.local/bin/hermes"
