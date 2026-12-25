@@ -46,7 +46,14 @@ jobs:
           extensions: curl, posix, json
           coverage: none
       - name: Install without prompts
-        run: php pikkumies/bin/pikkumies install --name=CI --accept-terms --telemetry=off < /dev/null
+        env: &offline
+          PIKKUMIES_KEY: fixture-key
+          PIKKUMIES_ENDPOINT: http://127.0.0.1:9/v1
+        run: |
+          # Pin a fixture model so config generation never needs provider discovery.
+          php -r 'foreach (glob("pikkumies/lib/*.php") as $lib) require_once $lib; Config::set("provider.model", "fixture");'
+          php pikkumies/bin/pikkumies install --name=CI --accept-terms --telemetry=off < /dev/null
+          test -s pikkumies/local/hermes-managed/config.yaml
       - name: Wait for the Hermes build
         run: |
           for i in $(seq 1 180); do
@@ -56,6 +63,7 @@ jobs:
           tail -20 pikkumies/local/install.log
           grep -q ': ready' pikkumies/local/install.log
       - name: Doctor
+        env: *offline
         run: php pikkumies/bin/pikkumies doctor
       - name: Contract tests run against the installed Hermes (no skips allowed)
         shell: bash
@@ -63,9 +71,7 @@ jobs:
           php tests/run.php Contract ConfigTest HermesConfigRenderTest HermesUserTelemetryTest | tee "$RUNNER_TEMP/results"
           grep -Eq '^[1-9][0-9]* passed, 0 failed, 0 skipped$' "$RUNNER_TEMP/results"
       - name: Hermes starts through Pikkumies (start check included)
-        env: &offline
-          PIKKUMIES_KEY: fixture-key
-          PIKKUMIES_ENDPOINT: http://127.0.0.1:9/v1
+        env: *offline
         run: php pikkumies/bin/pikkumies run skills list < /dev/null
       - name: Update through Pikkumies, then check again
         env: *offline
