@@ -107,6 +107,7 @@ return [
     },
     'eternal list: a Primary with a free run lock says waiting-for-scheduler when no tick ran lately, and nothing extra when one did or the lock is held' => function () {
         $root = eternalStartCheckWorld();
+        testEternalProc($root);
         file_put_contents($root . '/listing.php', '<?php
 foreach (glob(__DIR__ . "/lib/*.php") as $file) require_once $file;
 HermesInstall::$root = __DIR__;
@@ -116,7 +117,7 @@ putenv("PIKKUMIES_CONFIG=" . __DIR__ . "/local/config.php");
 putenv("PIKKUMIES_KEY=fixture-key");
 putenv("PIKKUMIES_ENDPOINT=https://example.invalid");
 Update::$cronTickLogOverride = $argv[1];
-EternalCli::$cgroupBody = "0::/user.slice/user-" . (function_exists("posix_geteuid") ? posix_geteuid() : getmyuid()) . ".slice/session-1.scope\n";
+Eternal::$proc = __DIR__ . "/proc";
 echo json_encode(EternalCli::listing());');
         $tick = $root . '/local/cron-tick.last';
         $list = function () use ($root, $tick) {

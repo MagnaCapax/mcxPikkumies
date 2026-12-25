@@ -6,11 +6,11 @@ class EternalUi
 
     public static function start()
     {
-        if (!is_file(Eternal::$hostMarker !== null ? Eternal::$hostMarker : Eternal::HOST_MARKER)) {
+        if (!Eternal::enabled()) {
             return 'UI is not enabled on this host.';
         }
         $uid = function_exists('posix_geteuid') ? posix_geteuid() : getmyuid();
-        if (!Eternal::cgroupAllows(@file_get_contents('/proc/self/cgroup'), $uid)) {
+        if (!Eternal::inAccountSlice($uid)) {
             return 'UI needs the account user slice.';
         }
         $account = function_exists('posix_getpwuid') ? posix_getpwuid($uid) : false;

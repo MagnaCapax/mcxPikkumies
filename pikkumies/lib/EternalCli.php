@@ -4,7 +4,7 @@ class EternalCli
     public static function run(array $args)
     {
         $verb = isset($args[0]) ? $args[0] : 'list';
-        if (!is_file(Eternal::$hostMarker !== null ? Eternal::$hostMarker : Eternal::HOST_MARKER)) {
+        if (!Eternal::enabled()) {
             if ($verb === 'list' && (!isset($args[1]) || $args[1] === '--json')) {
                 echo "[]\n";
                 return 0;
@@ -73,13 +73,11 @@ class EternalCli
                 return 1;
             }
             if (Eternal::ready() !== ''
-                || !Eternal::cgroupAllows(@file_get_contents('/proc/self/cgroup'), function_exists('posix_geteuid') ? posix_geteuid() : getmyuid())) {
+                || !Eternal::inAccountSlice()) {
                 echo "Pikkumies windows are not ready on this host.\n";
                 return 1;
             }
-            $usage = Cgroup::usageAtLimit();
-            if (($usage['pids_max'] !== null && $usage['pids_current'] !== null && $usage['pids_max'] - $usage['pids_current'] < 1)
-                || ($usage['memory_max'] !== null && $usage['memory_current'] !== null && $usage['memory_max'] - $usage['memory_current'] < 134217728)) {
+            if (!Eternal::roomForWindow(Cgroup::usageAtLimit())) {
                 echo "No room for another Pikkumies window.\n";
                 return 1;
             }
@@ -97,7 +95,7 @@ class EternalCli
                     return 1;
                 }
                 $tmuxCode = 0;
-                $windows = Eternal::withPrimary($tmuxCode === 0 ? $windows : null);
+                $windows = Eternal::withPrimary($windows);
             }
             $used = [];
             foreach (range(2, 9) as $n) {
@@ -150,9 +148,6 @@ class EternalCli
         return 2;
     }
 
-    /** Test seam: the /proc/self/cgroup text listing() reads (null = the real file). */
-    public static $cgroupBody = null;
-
     public static function listing()
     {
         $out = [];
@@ -162,7 +157,7 @@ class EternalCli
         foreach (range(1, 9) as $n) {
             $id = 'pm' . $n;
             $record = EternalRecord::read($id);
-            if ($record === null && $id === 'pm1' && is_file(Eternal::$hostMarker !== null ? Eternal::$hostMarker : Eternal::HOST_MARKER)) {
+            if ($record === null && $id === 'pm1' && Eternal::enabled()) {
                 $record = EternalRecord::initial();
             }
             if ($record === null) {
@@ -175,7 +170,7 @@ class EternalCli
             }
             $hostWhy = '';
             $state = $paused !== '' || is_file(Eternal::quitPath($id)) ? 'quit' : ($lock ? ($ready ?: 'starting') : 'running');
-            if ($state !== 'quit' && $lock && !Eternal::cgroupAllows(self::$cgroupBody !== null ? self::$cgroupBody : @file_get_contents('/proc/self/cgroup'), function_exists('posix_geteuid') ? posix_geteuid() : getmyuid())) {
+            if ($state !== 'quit' && $lock && !Eternal::inAccountSlice()) {
                 $state = 'not-ready';
                 $hostWhy = 'host';
             }

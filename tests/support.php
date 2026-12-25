@@ -129,3 +129,12 @@ function chanIn($tmp, $co, callable $fn)
         testRmTree($tmp);
     }
 }
+
+/** Give a disposable runner an account slice past the boot stagger, even on a fresh CI host. */
+function testEternalProc($root)
+{
+    $uid = function_exists('posix_geteuid') ? posix_geteuid() : getmyuid();
+    mkdir($root . '/proc/self', 0700, true);
+    file_put_contents($root . '/proc/self/cgroup', "0::/user.slice/user-$uid.slice/session-1.scope\n");
+    file_put_contents($root . '/proc/uptime', "3600 0\n");
+}

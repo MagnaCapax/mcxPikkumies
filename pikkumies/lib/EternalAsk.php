@@ -9,7 +9,7 @@ class EternalAsk
 
     public static function send($text, $nonce = '', $uid = null)
     {
-        if (!is_file(Eternal::$hostMarker !== null ? Eternal::$hostMarker : Eternal::HOST_MARKER)) {
+        if (!Eternal::enabled()) {
             return [1, 'Primary is not enabled on this host.'];
         }
         if (self::rootRefused($uid !== null ? $uid : (function_exists('posix_geteuid') ? posix_geteuid() : getmyuid()))) {

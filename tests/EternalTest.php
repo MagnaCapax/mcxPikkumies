@@ -234,6 +234,28 @@ return [
         check(!Eternal::cgroupAllows(false, 123), 'unreadable accepted');
         check(!Eternal::cgroupAllows("0::/user.slice/user-124.slice\n", 123), 'another uid accepted');
     },
+    'eternal: the account slice check fails closed for missing or unrelated membership' => function () {
+        $root = testTempDir('slice');
+        $old = Eternal::$proc;
+        try {
+            Eternal::$proc = $root . '/proc';
+            check(!Eternal::inAccountSlice(), 'missing membership accepted');
+            testEternalProc($root);
+            check(Eternal::inAccountSlice(), 'own account refused');
+            file_put_contents($root . '/proc/self/cgroup', "0::/system.slice/cron.service\n");
+            check(!Eternal::inAccountSlice(), 'system service accepted');
+        } finally {
+            Eternal::$proc = $old;
+            testRmTree($root);
+        }
+    },
+    'eternal: a new window needs one PID and 128 MiB when limits are known' => function () {
+        $usage = ['pids_max' => 3, 'pids_current' => 2, 'memory_max' => 134217729, 'memory_current' => 1];
+        check(Eternal::roomForWindow($usage), 'exact headroom refused');
+        check(!Eternal::roomForWindow(['pids_current' => 3] + $usage), 'exhausted PID budget accepted');
+        check(!Eternal::roomForWindow(['memory_current' => 2] + $usage), 'insufficient memory accepted');
+        check(Eternal::roomForWindow(array_fill_keys(array_keys($usage), null)), 'unknown limits refused');
+    },
     'eternal: transfer hold expires and malformed hold does not persist' => function () {
         $file = sys_get_temp_dir() . '/eternal-hold-' . getmypid();
         try {

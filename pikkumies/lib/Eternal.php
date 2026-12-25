@@ -23,6 +23,14 @@ class Eternal
         return EternalLock::take(Config::localDir() . '/eternals.lock', $wait);
     }
 
+    public static $proc = '/proc'; // Tests supply only self/cgroup and uptime.
+
+    public static function inAccountSlice($uid = null)
+    {
+        $uid = $uid ?? (function_exists('posix_geteuid') ? posix_geteuid() : getmyuid());
+        return self::cgroupAllows(@file_get_contents(self::$proc . '/self/cgroup'), $uid);
+    }
+
     public static function cgroupAllows($body, $uid)
     {
         foreach (preg_split('/\r?\n/', (string) $body) as $line) {
@@ -32,6 +40,12 @@ class Eternal
             }
         }
         return false;
+    }
+
+    public static function roomForWindow(array $usage)
+    {
+        return ($usage['pids_max'] === null || $usage['pids_current'] === null || $usage['pids_max'] - $usage['pids_current'] >= 1)
+            && ($usage['memory_max'] === null || $usage['memory_current'] === null || $usage['memory_max'] - $usage['memory_current'] >= 134217728);
     }
 
     public static function held($now = null)
@@ -167,7 +181,7 @@ class Eternal
     /** This is called before cron.lock and every scheduled-job early return. */
     public static function ensure()
     {
-        if (!is_file(self::$hostMarker !== null ? self::$hostMarker : self::HOST_MARKER)) {
+        if (!self::enabled()) {
             return;
         }
         if (is_file(Config::localDir() . '/eternals.off') || self::held()) {
@@ -186,12 +200,12 @@ class Eternal
         // The reboot stagger comes before ready(): its start check launches Hermes from the account's own tree, and after a
         // boot every account's tick ran that cold read at once on a busy HDD host (ADR-0115 amendment 2026-11-20).
         $identity = function_exists('posix_getpwuid') ? posix_getpwuid(posix_geteuid()) : false;
-        $uptime = explode(' ', trim((string) @file_get_contents('/proc/uptime')))[0];
+        $uptime = explode(' ', trim((string) @file_get_contents(self::$proc . '/uptime')))[0];
         if (!self::bootStaggerReady($uptime, $identity ? $identity['name'] : (string) getmyuid())) {
             return;
         }
         $ready = self::ready();
-        if ($ready !== '' || !self::cgroupAllows(@file_get_contents('/proc/self/cgroup'), function_exists('posix_geteuid') ? posix_geteuid() : getmyuid())) {
+        if ($ready !== '' || !self::inAccountSlice()) {
             self::transition('pm1', 75, $ready !== '' ? $ready : 'host needs update');
             return;
         }

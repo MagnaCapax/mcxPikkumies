@@ -10,28 +10,22 @@ return [
         chmod($root . '/fake-bin/tmux', 0700);
         $runner = $root . '/runner.php';
         file_put_contents($runner, '<?php foreach (glob(__DIR__ . "/lib/*.php") as $file) require_once $file; Eternal::$hostMarker = __DIR__ . "/enabled"; require __DIR__ . "/bin/pikkumies";');
-        $oldPath = getenv('PATH');
-        putenv('PATH=' . $root . '/fake-bin:' . $oldPath);
         try {
-            list($code) = runPhp($runner, ['tmux', '2']);
-            check($code === 0 && is_file($root . '/local/eternals/pm2'), 'managed tmux did not create record');
-            check(!is_file($root . '/leak'), 'tmux child inherited lifecycle lock');
+            testWithEnv(['PATH' => $root . '/fake-bin:' . getenv('PATH')], function () use ($runner, $root) {
+                list($code) = runPhp($runner, ['tmux', '2']);
+                check($code === 0 && is_file($root . '/local/eternals/pm2'), 'managed tmux did not create record');
+                check(!is_file($root . '/leak'), 'tmux child inherited lifecycle lock');
+            });
         } finally {
-            putenv('PATH=' . $oldPath);
             testRmTree($root);
         }
     },
     'eternal: ensure and new start tmux without inheriting their lifecycle locks' => function () {
-        $uid = function_exists('posix_geteuid') ? posix_geteuid() : getmyuid();
-        if (!Eternal::cgroupAllows(@file_get_contents('/proc/self/cgroup'), $uid)) {
-            skip('requires an account user slice');
-        }
-        $usage = Cgroup::usageAtLimit();
-        if (($usage['pids_max'] !== null && $usage['pids_current'] !== null && $usage['pids_max'] - $usage['pids_current'] < 1)
-            || ($usage['memory_max'] !== null && $usage['memory_current'] !== null && $usage['memory_max'] - $usage['memory_current'] < 134217728)) {
+        if (!Eternal::roomForWindow(Cgroup::usageAtLimit())) {
             skip('requires room for one more window');
         }
         $root = testTempDir('eternal-spawn-fd');
+        testEternalProc($root);
         $source = dirname(__DIR__) . '/pikkumies';
         exec('cp -R ' . escapeshellarg($source . '/lib') . ' ' . escapeshellarg($root) . '/');
         @mkdir($root . '/tools/system', 0700, true);
@@ -49,53 +43,42 @@ return [
         file_put_contents($root . '/fake-bin/tmux', "#!/bin/sh\nfor fd in /proc/\$\$/fd/*; do [ \"\$(readlink \"\$fd\")\" = '" . $root . "/local/eternals.lock' ] && echo leaked >> '" . $root . "/leak'; done\n[ \"\$1\" = -L ] && shift 2\necho \"\$1\" >> '" . $root . "/calls'\n[ \"\$1\" = list-windows ] && exit 1\nexit 0\n");
         chmod($root . '/fake-bin/tmux', 0700);
         $runner = $root . '/runner.php';
-        file_put_contents($runner, '<?php foreach (glob(__DIR__ . "/lib/*.php") as $file) require_once $file; HermesInstall::$root = __DIR__; Eternal::$hostMarker = __DIR__ . "/enabled"; Eternal::$tmuxDirectory = __DIR__; Eternal::$tmuxSocket = "fixture"; Update::$crontab = "/bin/false"; CronTick::$mightEscalateOverride = false; HermesInstall::markVerified(HermesInstall::head()); if ($argv[1] === "ensure") { Eternal::ensure(); exit(0); } exit(EternalCli::run(["new"]));');
-        $oldPath = getenv('PATH');
-        $oldKey = getenv('PIKKUMIES_KEY');
-        putenv('PATH=' . $root . '/fake-bin:' . $oldPath);
-        putenv('PIKKUMIES_KEY=fixture-key');
+        file_put_contents($runner, '<?php foreach (glob(__DIR__ . "/lib/*.php") as $file) require_once $file; HermesInstall::$root = __DIR__; Eternal::$hostMarker = __DIR__ . "/enabled"; Eternal::$proc = __DIR__ . "/proc"; putenv("PIKKUMIES_ENDPOINT=http://127.0.0.1:9/v1"); Eternal::$tmuxDirectory = __DIR__; Eternal::$tmuxSocket = "fixture"; Update::$crontab = "/bin/false"; CronTick::$mightEscalateOverride = false; HermesInstall::markVerified(HermesInstall::head()); if ($argv[1] === "ensure") { Eternal::ensure(); exit(0); } exit(EternalCli::run(["new"]));');
         try {
-            list($code, $out) = runPhp($runner, ['ensure']);
-            check($code === 0 && is_file($root . '/local/eternals/pm1'), 'ensure did not start Primary: ' . $code . ' ' . $out . ' files=' . json_encode(glob($root . '/local/eternals/*')));
-            list($code, $out) = runPhp($runner, ['new']);
-            check($code === 0 && trim($out) === 'pm2', 'new did not start extra window: ' . $code . ' ' . $out);
-            check(!is_file($root . '/leak'), 'ensure or new passed lifecycle lock to tmux');
+            testWithEnv(['PATH' => $root . '/fake-bin:' . getenv('PATH'), 'PIKKUMIES_KEY' => 'fixture-key'], function () use ($runner, $root) {
+                list($code, $out) = runPhp($runner, ['ensure']);
+                check($code === 0 && is_file($root . '/local/eternals/pm1'), 'ensure did not start Primary: ' . $code . ' ' . $out . ' files=' . json_encode(glob($root . '/local/eternals/*')));
+                check(in_array('new-session', file($root . '/calls', FILE_IGNORE_NEW_LINES), true), 'ensure never launched tmux');
+                list($code, $out) = runPhp($runner, ['new']);
+                check($code === 0 && trim($out) === 'pm2', 'new did not start extra window: ' . $code . ' ' . $out);
+                check(in_array('new-window', file($root . '/calls', FILE_IGNORE_NEW_LINES), true), 'new never launched the extra window');
+                check(!is_file($root . '/leak'), 'ensure or new passed lifecycle lock to tmux');
+            });
         } finally {
-            putenv('PATH=' . $oldPath);
-            $oldKey === false ? putenv('PIKKUMIES_KEY') : putenv('PIKKUMIES_KEY=' . $oldKey);
             testRmTree($root);
         }
     },
     'eternal: UI child does not inherit a held lifecycle lock' => function () {
-        $uid = function_exists('posix_geteuid') ? posix_geteuid() : getmyuid();
-        if (!Eternal::cgroupAllows(@file_get_contents('/proc/self/cgroup'), $uid)) {
-            skip('requires an account user slice');
-        }
         $root = testTempDir('eternal-ui-fd');
+        testEternalProc($root);
         exec('cp -R ' . escapeshellarg(dirname(__DIR__) . '/pikkumies/lib') . ' ' . escapeshellarg($root) . '/');
         file_put_contents($root . '/enabled', "1\n");
         $binary = $root . '/ui-child';
         file_put_contents($binary, "#!/bin/sh\nfor fd in /proc/\$\$/fd/*; do [ \"\$(readlink \"\$fd\")\" = '" . $root . "/local/eternals.lock' ] && echo leaked >> '" . $root . "/leak'; done\necho done > '" . $root . "/done'\n");
         chmod($binary, 0700);
         $runner = $root . '/runner.php';
-        file_put_contents($runner, '<?php foreach (glob(__DIR__ . "/lib/*.php") as $file) require_once $file; Eternal::$hostMarker = __DIR__ . "/enabled"; Eternal::$tmuxDirectory = __DIR__; EternalUi::$binary = __DIR__ . "/ui-child"; $lock = Eternal::lock(); $problem = EternalUi::start(); fclose($lock); echo $problem; exit($problem === "" ? 0 : 1);');
+        file_put_contents($runner, '<?php foreach (glob(__DIR__ . "/lib/*.php") as $file) require_once $file; Eternal::$hostMarker = __DIR__ . "/enabled"; Eternal::$proc = __DIR__ . "/proc"; Eternal::$tmuxDirectory = __DIR__; EternalUi::$binary = __DIR__ . "/ui-child"; $lock = Eternal::lock(); $problem = EternalUi::start(); fclose($lock); echo $problem; exit($problem === "" ? 0 : 1);');
         $names = ['AGENTBOARD_LAUNCHER_URL', 'AGENTBOARD_ALLOWED_ORIGIN', 'AGENTBOARD_FRAME_ANCESTORS'];
-        $old = [];
-        foreach ($names as $name) {
-            $old[$name] = getenv($name);
-            putenv($name . '=https://example.invalid');
-        }
         try {
-            list($code, $out) = runPhp($runner, []);
-            for ($n = 0; $n < 20 && !is_file($root . '/done'); $n++) {
-                usleep(100000);
-            }
-            check($code === 0 && is_file($root . '/done'), 'UI child did not start: ' . $out);
-            check(!is_file($root . '/leak'), 'UI child inherited lifecycle lock');
+            testWithEnv(array_fill_keys($names, 'https://example.invalid'), function () use ($runner, $root) {
+                list($code, $out) = runPhp($runner, []);
+                for ($n = 0; $n < 20 && !is_file($root . '/done'); $n++) {
+                    usleep(100000);
+                }
+                check($code === 0 && is_file($root . '/done'), 'UI child did not start: ' . $out);
+                check(!is_file($root . '/leak'), 'UI child inherited lifecycle lock');
+            });
         } finally {
-            foreach ($old as $name => $value) {
-                $value === false ? putenv($name) : putenv($name . '=' . $value);
-            }
             testRmTree($root);
         }
     },
