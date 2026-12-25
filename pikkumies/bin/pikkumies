@@ -682,7 +682,8 @@ switch ($cmd) {
             // The same checks every start makes, right away, so a broken update is reported here.
             $problems = HermesInstall::verify();
             if ($problems) {
-                out('Hermes was updated, but Pikkumies will not start it: ' . implode('; ', $problems) . '. Run `pikkumies doctor`; report this to Pikkumies.');
+                out('Hermes was updated, but Pikkumies will not start it: ' . implode('; ', $problems) . '. '
+                    . (HermesInstall::refusedFix() ?: 'Run `pikkumies doctor`; report this to Pikkumies.'));
                 exit(1);
             }
             HermesInstall::markVerified(HermesInstall::head());
