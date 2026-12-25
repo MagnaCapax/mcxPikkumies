@@ -1,18 +1,45 @@
 name: Live install
 
 # A real install against upstream Hermes (network: GitHub and the package mirrors Hermes uses).
-# Not on every push: weekly and on demand. No secrets, no provider key (ADR-0033: the live check).
+# Not on every push: weekly, on demand and when this workflow changes. No secrets, no provider key (ADR-0033: the live check).
 on:
+  push:
+    branches: [ main ]
+    paths: [ '.github/workflows/live-install.yml' ]
   workflow_dispatch:
   schedule:
     - cron: '17 5 * * 1'
 
+permissions:
+  contents: read
+
 jobs:
+  rffmpeg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exercise the pinned script, hash-checked pip install and real init
+        shell: bash
+        run: |
+          export PIKKUMIES_RFFMPEG_SCRIPT="$RUNNER_TEMP/rffmpeg"
+          url=$(php -r 'require "pikkumies/tools/media/rffmpeg/RffmpegVenv.php"; echo RffmpegVenv::SCRIPT_URL;')
+          curl -fsSL --retry 3 "$url" -o "$PIKKUMIES_RFFMPEG_SCRIPT"
+          php tests/run.php RffmpegInstallTest | tee "$RUNNER_TEMP/results"
+          grep -Eq '^[1-9][0-9]* passed, 0 failed, 0 skipped$' "$RUNNER_TEMP/results"
+
   install:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
@@ -30,13 +57,18 @@ jobs:
           grep -q ': ready' pikkumies/local/install.log
       - name: Doctor
         run: php pikkumies/bin/pikkumies doctor
-      - name: Hermes starts through Pikkumies (start check included)
-        run: php pikkumies/bin/pikkumies run skills list < /dev/null
       - name: Contract tests run against the installed Hermes (no skips allowed)
+        shell: bash
         run: |
-          php tests/run.php Contract ConfigTest | tee /tmp/contract.txt
-          ! grep -q '^skip' /tmp/contract.txt
+          php tests/run.php Contract ConfigTest HermesConfigRenderTest HermesUserTelemetryTest | tee "$RUNNER_TEMP/results"
+          grep -Eq '^[1-9][0-9]* passed, 0 failed, 0 skipped$' "$RUNNER_TEMP/results"
+      - name: Hermes starts through Pikkumies (start check included)
+        env: &offline
+          PIKKUMIES_KEY: fixture-key
+          PIKKUMIES_ENDPOINT: http://127.0.0.1:9/v1
+        run: php pikkumies/bin/pikkumies run skills list < /dev/null
       - name: Update through Pikkumies, then check again
+        env: *offline
         run: |
           php pikkumies/bin/pikkumies run update --yes < /dev/null
           php pikkumies/bin/pikkumies doctor

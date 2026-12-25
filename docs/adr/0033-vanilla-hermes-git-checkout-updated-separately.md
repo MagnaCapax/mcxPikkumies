@@ -210,3 +210,11 @@ hold the tag object, not the commit, so HEAD never equals the loose ref without 
 Not changed: `pikkumies run update` still moves the tree past `NEWEST_CHECKED` (upstream's updater has no target tag); stopping
 it before it does is a separate change. A tree with the person's own changes or another origin is not refused and stays. This
 is the decision of the orchestrating agent (2026-11-23), not an operator ruling.
+
+## Live coverage amendment (2026-12-25)
+
+Keep network installs out of the PHP matrix. Run Live install weekly, on demand and when its workflow changes on main.
+Check the installed skill names, runtime assumptions, session defaults, cron and telemetry before starting the CLI.
+The launcher smoke tests use a dummy key and a loopback endpoint because even local commands require a configured key.
+Run the pinned rffmpeg install independently so an upstream Hermes outage cannot hide a media regression.
+Both jobs require a successful test process and zero skips. Ordinary offline runs still report missing prerequisites.
