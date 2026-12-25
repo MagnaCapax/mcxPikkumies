@@ -235,10 +235,7 @@ return [
         check(is_file($php), 'the script it runs must exist');
     },
     'hermes contract: the installed cron code still runs .sh with bash, only relative scripts, silent no_agent output, intervals, 50 kept' => function () {
-        $src = HermesInstall::sourceDir();
-        if ($src === '') {
-            skip('Hermes is not installed in pikkumies/hermes here (CI); checked wherever it is installed');
-        }
+        $src = testHermesSource();
         $facts = [
             'cron/scheduler_script.py' => ['if path.suffix.lower() in {".sh", ".bash"}:'],   // ADR-0034: the shim must end in .sh
             'tools/cronjob_job_args.py' => ['Scripts must be relative paths within HERMES_HOME/scripts/'], // the job names the script relatively

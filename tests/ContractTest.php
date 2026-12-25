@@ -118,10 +118,7 @@ return [
         }
     },
     'units: names do not collide with a skill Hermes ships' => function () {
-        $src = HermesInstall::sourceDir();
-        if ($src === '') {
-            skip('Hermes is not installed in pikkumies/hermes here (CI); the reserved-name check above still runs');
-        }
+        $src = testHermesSource();
         $bundled = [];
         foreach (['skills', 'optional-skills'] as $d) {
             foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($src . "/$d", FilesystemIterator::SKIP_DOTS)) as $f) {
@@ -222,10 +219,7 @@ return [
         }
     },
     'hermes contract: the installed source still behaves the way the design relies on' => function () {
-        $src = HermesInstall::sourceDir();
-        if ($src === '') {
-            skip('Hermes is not installed in pikkumies/hermes here (CI); checked wherever it is installed');
-        }
+        $src = testHermesSource();
         $facts = [
             'agent/skill_utils.py' => ['"SKILL.md" in files', 'SKILL_PROMPT_DESC_LIMIT = 60'],            // ADR-0015: exact file name; 60-char index
             'agent/shell_hooks.py' => ['data.get("action") == "approve"', 'raw.get("fail_closed"'],          // ADR-0020

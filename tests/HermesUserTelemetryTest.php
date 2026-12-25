@@ -118,10 +118,7 @@ return [
         }
     },
     'hermes contract: the installed banner and sender still read the answer from the user\'s file the way ADR-0072 relies on' => function () {
-        $src = HermesInstall::sourceDir();
-        if ($src === '') {
-            skip('Hermes is not installed in pikkumies/hermes here (CI); checked wherever it is installed');
-        }
+        $src = testHermesSource();
         $read = function ($f) use ($src) {
             return (string) @file_get_contents("$src/$f");
         };

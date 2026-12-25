@@ -138,3 +138,13 @@ function testEternalProc($root)
     file_put_contents($root . '/proc/self/cgroup', "0::/user.slice/user-$uid.slice/session-1.scope\n");
     file_put_contents($root . '/proc/uptime', "3600 0\n");
 }
+
+/** Upstream contracts need the real installed tree. The live install job requires all of them. */
+function testHermesSource()
+{
+    $src = HermesInstall::sourceDir();
+    if ($src === '') {
+        skip('requires an installed pikkumies/hermes checkout');
+    }
+    return $src;
+}

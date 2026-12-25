@@ -196,10 +196,7 @@ return [
         check(strpos($src, '. self::sessionsYaml($config),') !== false && preg_match('/\. self::sessionsYaml\(\$config, true\)( \. RunBound::yaml\(\$config\))?\);/', $src) === 1, 'write() must append the sessions block to both config files');
     },
     'hermes sessions: the installed Hermes still has the sessions and telemetry keys we set' => function () {
-        $src = HermesInstall::sourceDir();
-        if ($src === '') {
-            skip('Hermes is not installed in pikkumies/hermes here (CI); the key names were checked by hand (ADR-0032)');
-        }
+        $src = testHermesSource();
         $py = (string) file_get_contents($src . '/hermes_cli/config_defaults.py');
         check(preg_match('/"sessions": \{.*?"auto_prune": True,.*?"retention_days": \d+,/s', $py) === 1, 'Hermes sessions.auto_prune / retention_days moved');
         check(preg_match('/"shared_metrics": \{\s*"enabled": False,.*?"send": False,/s', $py) === 1, 'Hermes telemetry defaults changed');
