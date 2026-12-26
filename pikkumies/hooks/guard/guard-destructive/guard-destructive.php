@@ -46,6 +46,10 @@ $mediaCwd = isset($payload['cwd']) && is_string($payload['cwd']) ? $payload['cwd
 $payload = is_array($payload) ? $payload : [];
 list($callKind, $command, $texts) = HookPayload::read($payload);
 $tool = isset($payload['tool_name']) ? $payload['tool_name'] : '';
+// These tools can launch a browser or talk CDP outside the account's guarded namespace (ADR-0127).
+if (in_array($tool, ['browser_exec', 'browser_cdp', 'browser_dialog'], true)) {
+    guardSay(['action' => 'block', 'message' => 'Pikkumies requires its isolated browser. Check `pikkumies browse status` and report any limitation. Do not launch another browser.']);
+}
 $input = isset($payload['tool_input']) && is_array($payload['tool_input']) ? $payload['tool_input'] : [];
 // Hermes' file tools reach the same files without a command: only the path (and a search pattern), and each file a V4A
 // patch names, are checked, and only against the stored-password and AI-key rules below (and a write to local hooks or

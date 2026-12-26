@@ -276,7 +276,7 @@ class HermesConfig
             $y .= "  goal_judge:\n    provider: \"pikkumies\"\n    model: " . self::q($goalJudgeModel) . "\n";        }
         // The seed only, so the line stays the user's: clarify is how Hermes lets the agent stop to ask; the tool hook
         // hooks/tools/clarify/decide-yourself blocks it on every install, this keeps it out of the model's list (ADR-0073).
-        $y .= $pinsOnly ? '' : "agent:\n  disabled_toolsets:\n    - \"clarify\"\n";
+        $y .= $pinsOnly ? '' : "agent:\n  disabled_toolsets:\n    - \"clarify\"\n    - \"browser-use\"\n    - \"browser-cdp\"\n";
         // The seed only, so the look stays the user's (/skin): the Pikkumies skin, written beside this file by writeConfig;
         // an install from before gets it once through HermesUserConfig (ADR-0061, 2026-10-19 section).
         $y .= $pinsOnly ? '' : "display:\n  skin: " . self::q(StatusTheme::SKIN) . "\n" . (Eternal::enabled() ? "  busy_input_mode: queue\n" : '');

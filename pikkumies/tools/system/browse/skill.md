@@ -5,6 +5,8 @@ description: "The account's isolated browser behind Hermes' browser tools: open 
 
 # Isolated browser
 
+On Hermes 1.x the legacy browser adapter is unavailable. Report this limitation and never launch a replacement browser.
+
 Hermes' browser tools (`browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_vision` and the rest) drive this browser. It starts by itself on the first browser call and stops by itself after 15 minutes without one; there is nothing to set up and nothing to ask.
 
 - Read a page with a snapshot first: it is text with numbered refs and costs a fraction of a screenshot. Take a screenshot only when the question is about how the page looks (layout, a picture, a chart, a visual error).

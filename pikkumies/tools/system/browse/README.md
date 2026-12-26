@@ -48,3 +48,8 @@ Exit codes: 0 after SIGTERM or SIGINT, 1 when it cannot start (bad option, bad l
 - A service worker or shared worker that is not attached under a page has no page to vouch for it; its requests to the own panel get no login.
 - A top-level navigation that is not the CLI's counts as the current page's: from the account's own page it carries the login.
 - Behaviour was measured with headless Chromium 1208 (HeadlessChrome 145); the recorded session is `tests/fixtures/browse/chromium-1208-guard-session.jsonl`.
+
+## Hermes 1.x
+
+Hermes 1.x removed the agent-browser adapter. Pikkumies blocks direct browser execution and CDP
+outside the guarded account browser. Other tools remain available. See [ADR-0127](../../../../docs/adr/0127-hermes-1.md).

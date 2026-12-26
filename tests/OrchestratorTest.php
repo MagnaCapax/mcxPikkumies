@@ -51,6 +51,18 @@ $say = function (array $answer) {
     return 'echo ' . var_export(json_encode($answer), true) . ';';
 };
 return [
+    'orchestrator: direct browser tools cannot leave the isolated browser' => function () {
+        $tree = orchestratorTree();
+        try {
+            foreach (['browser_exec', 'browser_cdp', 'browser_dialog'] as $tool) {
+                list($answer) = orchestratorRun($tree, 'pre_tool_call', ['tool_name' => $tool, 'tool_input' => ['code' => 'private-payload']]);
+                check($answer['action'] === 'block' && strpos($answer['message'], 'isolated browser') !== false
+                    && strpos($answer['message'], 'private-payload') === false, "$tool must be refused without echoing code");
+            }
+        } finally {
+            testRmTree($tree);
+        }
+    },
     'orchestrator: the shipped guard still blocks, asks and stays silent through the orchestrator' => function () {
         $tree = orchestratorTree();
         list($d) = orchestratorRun($tree, 'pre_tool_call', ['tool_name' => 'terminal', 'tool_input' => ['command' => 'mkfs.ext4 /home/x.img']]);
