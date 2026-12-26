@@ -238,7 +238,7 @@ return [
         $src = testHermesSource();
         $facts = [
             'cron/scheduler_script.py' => ['if path.suffix.lower() in {".sh", ".bash"}:'],   // ADR-0034: the shim must end in .sh
-            'tools/cronjob_job_args.py' => ['Scripts must be relative paths within HERMES_HOME/scripts/'], // the job names the script relatively
+            (HermesInstall::splitHooks($src) ? 'cron/job_args.py' : 'tools/cronjob_job_args.py') => ['Scripts must be relative paths within HERMES_HOME/scripts/'], // the job names the script relatively
             'cron/scheduler.py' => ['def _run_no_agent_job(', 'empty stdout or wakeAgent=false'],          // a clean check prints nothing
             'cron/jobs.py' => ['"kind": "interval"', '_CRON_OUTPUT_DEFAULT_KEEP = 50'],                    // "every 15m"; outputs rotate, so state is the record
         ];

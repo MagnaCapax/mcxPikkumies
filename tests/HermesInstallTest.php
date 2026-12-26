@@ -211,8 +211,8 @@ return [
         check(HermesInstall::latestTag($out) === 'v0.22.2', 'got ' . HermesInstall::latestTag($out));
         check(HermesInstall::latestTag("$sha\trefs/tags/v0.9.0\r\n$sha\trefs/tags/v0.10.0\r\n") === 'v0.10.0', 'version order, not string order');
         check(HermesInstall::latestTag('') === '' && HermesInstall::latestTag("fatal: unable to access\n") === '', 'no tags must give no tag');
-        // v0.22.6 dropped browser.restrict_evaluate (the browse guard), so a newer tag is never installed until it is checked.
-        check(HermesInstall::latestTag("$sha\trefs/tags/v0.22.5\n$sha\trefs/tags/v0.22.6\n$sha\trefs/tags/v0.23.0\n") === 'v0.22.5', 'a release newer than NEWEST_CHECKED must not be installed');
+        $tag = 'v' . HermesInstall::NEWEST_CHECKED;
+        check(HermesInstall::latestTag("$sha\trefs/tags/v0.22.5\n$sha\trefs/tags/$tag\n$sha\trefs/tags/v9.0.0\n") === $tag, 'the checked release must win over older and unchecked tags');
     },
     'hermes bootstrap: the machine target and the uv/python pins are read from pm/lock.json like setup-hermes.sh' => function () {
         check(HermesInstall::target('Linux', 'x86_64') === 'linux-x64' && HermesInstall::target('Linux', 'aarch64') === 'linux-arm64'
@@ -488,7 +488,7 @@ return [
         try {
             $tree = hermesTCompleteAt($w, 'v0.22.4', true);
             $r = $w['root'];
-            foreach (['hermes.broken-20261110T000000Z', 'hermes.refused-v0.23.0-20261111T000000Z', 'hermes.broken-20261111T000000Z'] as $n) {
+            foreach (['hermes.broken-20261110T000000Z', 'hermes.refused-v9.0.0-20261111T000000Z', 'hermes.broken-20261111T000000Z'] as $n) {
                 hermesTSh('cp -a ' . escapeshellarg($tree) . ' ' . escapeshellarg("$r/$n"));
             }
             file_put_contents("$r/hermes.broken-20261111T000000Z/mine.patch", "user work\n");
@@ -499,9 +499,9 @@ return [
             hermesTIn($w, function () use ($w, $r) {
                 $msg = HermesInstall::ensure(true);
                 check(strpos($msg, 'installed (pikkumies/hermes; updates: `pikkumies run update`); removed ') === 0
-                    && strpos($msg, 'hermes.broken-20261110T000000Z') !== false && strpos($msg, 'hermes.refused-v0.23.0-20261111T000000Z') !== false
+                    && strpos($msg, 'hermes.broken-20261110T000000Z') !== false && strpos($msg, 'hermes.refused-v9.0.0-20261111T000000Z') !== false
                     && strpos($msg, 'hermes.broken-20261109T000000Z') !== false && strpos($msg, '(unchanged copies of the public release)') !== false, 'ensure: ' . $msg);
-                check(!file_exists("$r/hermes.broken-20261110T000000Z") && !file_exists("$r/hermes.refused-v0.23.0-20261111T000000Z")
+                check(!file_exists("$r/hermes.broken-20261110T000000Z") && !file_exists("$r/hermes.refused-v9.0.0-20261111T000000Z")
                     && !file_exists("$r/hermes.broken-20261109T000000Z.deleting") && !glob("$r/*.deleting"), 'unchanged asides must be gone');
                 check(file_get_contents("$r/hermes.broken-20261111T000000Z/mine.patch") === "user work\n" && is_file("$r/hermes.broken-20261112T000000Z/partial")
                     && is_link("$r/hermes.broken-20261113T000000Z"), 'an aside with the person\'s changes, without a checkout, or a symlink must stay');
@@ -579,16 +579,16 @@ return [
         foreach ([false, true] as $unattended) {
             $w = hermesTWorld();
             try {
-                $tree = hermesTCompleteAt($w, 'v0.23.0', true);
+                $tree = hermesTCompleteAt($w, 'v9.0.0', true);
                 hermesTIn($w, function () use ($w, $tree, $unattended) {
-                    check(HermesInstall::isComplete() && HermesInstall::refusedNewerRelease() === 'v0.23.0', 'the refused release must be recognised');
+                    check(HermesInstall::isComplete() && HermesInstall::refusedNewerRelease() === 'v9.0.0', 'the refused release must be recognised');
                     $msg = HermesInstall::ensure($unattended);
-                    $aside = glob($w['root'] . '/hermes.refused-v0.23.0-*');
-                    check(count($aside) === 1 && preg_match('/^hermes\.refused-v0\.23\.0-\d{8}T\d{6}Z$/', basename($aside[0])) === 1, 'aside: ' . json_encode($aside));
+                    $aside = glob($w['root'] . '/hermes.refused-v9.0.0-*');
+                    check(count($aside) === 1 && preg_match('/^hermes\.refused-v9\.0\.0-\d{8}T\d{6}Z$/', basename($aside[0])) === 1, 'aside: ' . json_encode($aside));
                     check(is_dir($aside[0] . '/.git'), 'the moved tree must be kept whole');
-                    check(strpos($msg, 'moved the v0.23.0 tree Pikkumies cannot start to ' . basename($aside[0]) . ' (remove it when it is not needed); building v0.10.0 in the background') === 0, 'ensure: ' . $msg);
+                    check(strpos($msg, 'moved the v9.0.0 tree Pikkumies cannot start to ' . basename($aside[0]) . ' (remove it when it is not needed); building v0.10.0 in the background') === 0, 'ensure: ' . $msg);
                     $log = file($w['root'] . '/local/hermes-heal.log', FILE_IGNORE_NEW_LINES);
-                    check(count($log) === 1 && strpos($log[0], 'moved v0.23.0 (newer than ' . HermesInstall::NEWEST_CHECKED . ', missing browser.restrict_evaluate) to ' . basename($aside[0]) . ', building v0.10.0') !== false, 'heal log: ' . json_encode($log));
+                    check(count($log) === 1 && strpos($log[0], 'moved v9.0.0 (newer than ' . HermesInstall::NEWEST_CHECKED . ', missing browser.restrict_evaluate) to ' . basename($aside[0]) . ', building v0.10.0') !== false, 'heal log: ' . json_encode($log));
                     hermesTWaitReady($w);
                     check(HermesInstall::isComplete() && HermesInstall::status()['rev'] === 'v0.10.0', 'rebuilt at: ' . json_encode(HermesInstall::status()));
                     check(file_get_contents($w['root'] . '/local/hermes/sessions/one.json') === "{\"mine\":1}\n", 'HERMES_HOME data must not be touched');
@@ -606,27 +606,27 @@ return [
     'hermes ensure: a refused release that passed verify() before a Hermes update moved it forward (loose annotated tag, older verified commit) is named by doctor and the start, left alone by every run but `pikkumies install`, and rebuilt by that one' => function () {
         $w = hermesTWorld();
         try {
-            $tree = hermesTCompleteAt($w, 'v0.23.0', true);
+            $tree = hermesTCompleteAt($w, 'v9.0.0', true);
             // The shape a Hermes update leaves: HEAD on the release commit, the tag a loose annotated ref (the clone's packed one is gone).
             $g = 'git -C ' . escapeshellarg($tree) . ' -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgsign=false ';
-            hermesTSh($g . 'tag -d v0.23.0');
-            hermesTSh($g . 'tag -a v0.23.0 -m release');
-            check(is_file("$tree/.git/refs/tags/v0.23.0") && strpos((string) @file_get_contents("$tree/.git/packed-refs"), 'refs/tags/v0.23.0') === false, 'the tag must be loose, not packed');
+            hermesTSh($g . 'tag -d v9.0.0');
+            hermesTSh($g . 'tag -a v9.0.0 -m release');
+            check(is_file("$tree/.git/refs/tags/v9.0.0") && strpos((string) @file_get_contents("$tree/.git/packed-refs"), 'refs/tags/v9.0.0') === false, 'the tag must be loose, not packed');
             hermesTIn($w, function () use ($w, $tree) {
                 // A start that passed on an older commit (v0.22.5 before the update), under today's checks.
                 file_put_contents($w['root'] . '/local/hermes-verified.json', json_encode(['commit' => str_repeat('a', 40), 'checks' => HermesInstall::checksId()]) . "\n");
-                check(HermesInstall::refusedNewerRelease() === 'v0.23.0', 'recognised: ' . json_encode(HermesInstall::refusedNewerRelease()));
-                check(strpos(HermesInstall::refusedFix(), 'Hermes v0.23.0 is newer than the release Pikkumies has checked (v' . HermesInstall::NEWEST_CHECKED . '): run `pikkumies install` to rebuild Hermes') === 0,
+                check(HermesInstall::refusedNewerRelease() === 'v9.0.0', 'recognised: ' . json_encode(HermesInstall::refusedNewerRelease()));
+                check(strpos(HermesInstall::refusedFix(), 'Hermes v9.0.0 is newer than the release Pikkumies has checked (v' . HermesInstall::NEWEST_CHECKED . '): run `pikkumies install` to rebuild Hermes') === 0,
                     'doctor and the refused start must name the way back: ' . HermesInstall::refusedFix());
                 foreach ([[false], [true], [false, false, false, false]] as $args) {
                     $msg = call_user_func_array(['HermesInstall', 'ensure'], $args);
-                    check(strpos($msg, 'installed (pikkumies/hermes; updates: `pikkumies run update`); Hermes v0.23.0 is newer') === 0 && strpos($msg, 'run `pikkumies install`') !== false, 'left alone and said so: ' . $msg);
+                    check(strpos($msg, 'installed (pikkumies/hermes; updates: `pikkumies run update`); Hermes v9.0.0 is newer') === 0 && strpos($msg, 'run `pikkumies install`') !== false, 'left alone and said so: ' . $msg);
                     check(is_dir("$tree/.git") && !glob($w['root'] . '/hermes.refused-*') && !file_exists($w['root'] . '/local/hermes-heal.log'), 'the tree must stay where it is');
                 }
                 $msg = HermesInstall::ensure(false, false, false, true);
-                $aside = glob($w['root'] . '/hermes.refused-v0.23.0-*');
+                $aside = glob($w['root'] . '/hermes.refused-v9.0.0-*');
                 check(count($aside) === 1 && is_dir($aside[0] . '/.git'), 'install keeps the old tree whole beside the new: ' . json_encode($aside));
-                check(strpos($msg, 'moved the v0.23.0 tree Pikkumies cannot start to ' . basename($aside[0]) . ' (remove it when it is not needed); building v0.10.0 in the background') === 0, 'install: ' . $msg);
+                check(strpos($msg, 'moved the v9.0.0 tree Pikkumies cannot start to ' . basename($aside[0]) . ' (remove it when it is not needed); building v0.10.0 in the background') === 0, 'install: ' . $msg);
                 hermesTWaitReady($w);
                 check(HermesInstall::isComplete() && HermesInstall::status()['rev'] === 'v0.10.0', 'rebuilt at: ' . json_encode(HermesInstall::status()));
                 check(file_get_contents($w['root'] . '/local/hermes/sessions/one.json') === "{\"mine\":1}\n", 'HERMES_HOME data must not be touched');
@@ -671,7 +671,7 @@ return [
         foreach ($cases as $name => list($change, $deleted)) {
             $w = hermesTWorld();
             try {
-                $tree = hermesTCompleteAt($w, 'v0.23.0', true);
+                $tree = hermesTCompleteAt($w, 'v9.0.0', true);
                 @mkdir($w['home'] . '/.hermes', 0700);
                 file_put_contents($w['home'] . '/.hermes/mine', "keep\n");
                 list($entries) = HermesInstall::treeSize($tree);
@@ -685,17 +685,17 @@ return [
                     hermesTIn($w, function () use ($w, $tree, $name, $deleted) {
                         $msg = HermesInstall::ensure(true);
                         if ($deleted) {
-                            check(strpos($msg, 'deleted the v0.23.0 tree Pikkumies cannot start (an unchanged copy of the public release; no room to keep it aside); building v0.10.0') === 0, "$name: ensure: $msg");
+                            check(strpos($msg, 'deleted the v9.0.0 tree Pikkumies cannot start (an unchanged copy of the public release; no room to keep it aside); building v0.10.0') === 0, "$name: ensure: $msg");
                             check(!glob($w['root'] . '/hermes.refused-*'), "$name: nothing may be left aside");
                             $log = file($w['root'] . '/local/hermes-heal.log', FILE_IGNORE_NEW_LINES);
-                            check(count($log) === 1 && strpos($log[0], 'deleted v0.23.0 (newer than ' . HermesInstall::NEWEST_CHECKED . ', missing browser.restrict_evaluate), an unchanged copy of the public tag, no room to keep it aside, building v0.10.0') !== false, "$name: log: " . json_encode($log));
+                            check(count($log) === 1 && strpos($log[0], 'deleted v9.0.0 (newer than ' . HermesInstall::NEWEST_CHECKED . ', missing browser.restrict_evaluate), an unchanged copy of the public tag, no room to keep it aside, building v0.10.0') !== false, "$name: log: " . json_encode($log));
                             hermesTWaitReady($w);
                             check(HermesInstall::status()['rev'] === 'v0.10.0', "$name: rebuilt at " . json_encode(HermesInstall::status()));
                         } else {
                             check(strpos($msg, 'not installed: Hermes needs about') === 0, "$name: ensure: $msg");
-                            check(HermesInstall::isComplete() && HermesInstall::status()['rev'] === 'v0.23.0' && !glob($w['root'] . '/hermes.refused-*')
+                            check(HermesInstall::isComplete() && HermesInstall::status()['rev'] === 'v9.0.0' && !glob($w['root'] . '/hermes.refused-*')
                                 && !file_exists($w['root'] . '/local/hermes-heal.log'), "$name: the tree must stay as it is");
-                            check(strpos(HermesInstall::refusedFix(), 'Hermes v0.23.0 is newer than the release Pikkumies has checked (v' . HermesInstall::NEWEST_CHECKED . '): run `pikkumies install` to rebuild Hermes') === 0, "$name: doctor and start must name the fix: " . HermesInstall::refusedFix());
+                            check(strpos(HermesInstall::refusedFix(), 'Hermes v9.0.0 is newer than the release Pikkumies has checked (v' . HermesInstall::NEWEST_CHECKED . '): run `pikkumies install` to rebuild Hermes') === 0, "$name: doctor and start must name the fix: " . HermesInstall::refusedFix());
                         }
                         check(file_get_contents($w['root'] . '/local/hermes/sessions/one.json') === "{\"mine\":1}\n" && file_get_contents($w['home'] . '/.hermes/mine') === "keep\n", "$name: HERMES_HOME and ~/.hermes must not be touched");
                     });
@@ -732,10 +732,10 @@ return [
     },
     'hermes ensure: a refused release is left alone when it has the person\'s changes, is not newer than NEWEST_CHECKED, keeps every checked key, or has another origin' => function () {
         $cases = [
-            'modified' => ['v0.23.0', true, function ($w, $tree) { file_put_contents("$tree/mine.patch", "user work\n"); }],
+            'modified' => ['v9.0.0', true, function ($w, $tree) { file_put_contents("$tree/mine.patch", "user work\n"); }],
             'not newer' => ['v0.22.4', true, null],
-            'keys kept' => ['v0.23.1', false, null],
-            'other origin' => ['v0.23.0', true, function ($w, $tree) { hermesTSh('git -C ' . escapeshellarg($tree) . ' remote set-url origin https://example.invalid/fork.git'); }],
+            'keys kept' => ['v9.0.1', false, null],
+            'other origin' => ['v9.0.0', true, function ($w, $tree) { hermesTSh('git -C ' . escapeshellarg($tree) . ' remote set-url origin https://example.invalid/fork.git'); }],
         ];
         foreach ($cases as $name => list($tag, $drop, $change)) {
             $w = hermesTWorld();
@@ -857,6 +857,34 @@ return [
         } finally {
             HermesInstall::$root = $old;
             testRmTree($root);
+        }
+    },
+    'hermes 1: moved readers require modern evidence and a real browser refusal before a start is recorded' => function () {
+        $w = hermesTWorld();
+        try {
+            hermesTIn($w, function () use ($w) {
+                HermesInstall::ensure();
+                hermesTWaitReady($w);
+                $tree = HermesInstall::treeDir();
+                $legacy = HermesInstall::checksId();
+                mkdir("$tree/agent/shell_hooks");
+                file_put_contents("$tree/agent/shell_hooks/spec.py", 'raw.get("fail_closed"');
+                check(HermesInstall::checksId() !== $legacy, 'an older verification carried over');
+                check(in_array('approvals.mode', HermesInstall::missingConfigKeys(), true), 'legacy approval shim accepted');
+                mkdir("$tree/approval");
+                mkdir("$tree/tools/builtin/files", 0700, true);
+                copy("$tree/tools/approval_context.py", "$tree/approval/context.py");
+                copy("$tree/tools/file_tools_write_guards.py", "$tree/tools/builtin/files/guards.py");
+                unlink("$tree/tools/browser_tool_eval_policy.py");
+                file_put_contents("$tree/tools/browser_use_cli.py", 'name="browser_exec", toolset="browser-use"');
+                check(HermesInstall::missingConfigKeys() === [], 'modern readers not found');
+                $problems = HermesInstall::checkBeforeStart();
+                check(count($problems) === 1 && strpos($problems[0], 'browser_exec') !== false, 'unrelated block accepted: ' . json_encode($problems));
+                check(HermesInstall::verifiedCommit() === '', 'unverified browser guard cached');
+                check(!glob($w['root'] . '/local/hook-check-*'), 'browser check payload leaked');
+            });
+        } finally {
+            testRmTree($w['t']);
         }
     },
     'hermes start check: a moved checkout is verified once (keys + delete guard); a failing one is refused and not recorded' => function () {

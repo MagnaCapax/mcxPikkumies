@@ -2,6 +2,8 @@
 return [
     'eternal marker: config, facts and verification id change only on enabled hosts' => function () {
         $root = testTempDir('eternal-config-marker');
+        $oldRoot = HermesInstall::$root;
+        HermesInstall::$root = $root;
         Eternal::$hostMarker = $root . '/enabled';
         $provider = ['endpoint' => 'https://example.invalid', 'model' => 'fixture', 'key' => 'fixture'];
         $config = ['sessions' => ['retentionDays' => 0]];
@@ -21,6 +23,7 @@ return [
             check(isset(HermesInstall::configFacts()['session.terminal_continue']), 'enabled facts missed terminal continue');
             check(HermesInstall::checksId() !== $plainId, 'enabled verification id did not change');
         } finally {
+            HermesInstall::$root = $oldRoot;
             Eternal::$hostMarker = TEST_NO_ETERNALS_MARKER;
             testRmTree($root);
         }

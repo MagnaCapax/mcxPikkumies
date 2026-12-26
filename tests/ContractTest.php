@@ -220,17 +220,19 @@ return [
     },
     'hermes contract: the installed source still behaves the way the design relies on' => function () {
         $src = testHermesSource();
+        $split = HermesInstall::splitHooks($src);
+        $missing = HermesInstall::missingConfigKeys($src);
+        check(!$missing, 'missing runtime keys: ' . implode(', ', $missing));
         $facts = [
             'agent/skill_utils.py' => ['"SKILL.md" in files', 'SKILL_PROMPT_DESC_LIMIT = 60'],            // ADR-0015: exact file name; 60-char index
-            'agent/shell_hooks.py' => ['data.get("action") == "approve"', 'raw.get("fail_closed"'],          // ADR-0020
+            ($split ? 'agent/shell_hooks/wire.py' : 'agent/shell_hooks.py') => ['data.get("action") == "approve"'],          // ADR-0020
             'hermes_cli/plugins.py' => ['rule_key=details.rule_key or tool_name'],                         // ADR-0020: per-command rule_key
             'hermes_cli/config_defaults.py' => ['"keyless_fallback": True', '"keyless_rescue": True'],     // ADR-0021: we turn both off
-            'tools/tool_output_limits.py' => ['DEFAULT_MAX_BYTES = 50_000'],                                 // ADR-0016: our budget stays below
-            'tools/approval_context.py' => ['_VALID_MODES = ("manual", "smart", "off")'],                    // ADR-0073: we set off
+            ($split ? 'tools/results.py' : 'tools/tool_output_limits.py') => ['DEFAULT_MAX_BYTES = 50_000'],                                 // ADR-0016: our budget stays below
             'hermes_cli/config.py' => ['def _deep_merge('],                                                   // ADR-0020: approvals.mode alone keeps the other defaults
             'hermes_cli/_parser.py' => ['_query_group.add_argument("--query-file"'],                          // ADR-0052: the launcher's --prompt-file is chat's --query-file
             'hermes_cli/stream_json.py' => ['{"type": "tool_use", "name": name}', '"tokens": {"input":', 'agent.tool_progress_callback = self.on_tool_progress'], // ADR-0109: what StreamProgress reads
-            'hermes_state_common.py' => ['api_call_count INTEGER DEFAULT 0,', 'parent_session_id TEXT'],          // ADR-0109: --stats model requests
+            ($split ? 'persistence/sqlite/_schema_ddl.py' : 'hermes_state_common.py') => ['api_call_count INTEGER DEFAULT 0,', 'parent_session_id TEXT'],          // ADR-0109: --stats model requests
         ];
         foreach ($facts as $file => $needles) {
             $text = (string) @file_get_contents($src . '/' . $file);

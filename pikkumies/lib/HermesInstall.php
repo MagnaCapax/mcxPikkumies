@@ -209,11 +209,8 @@ class HermesInstall
         return is_array($lock) ? $lock : [];
     }
 
-    // The newest Hermes release this Pikkumies has checked its settings against. v0.22.6 (2026-11-02) removed the built-in
-    // browser tools and with them browser.restrict_evaluate (hermes_cli/config_defaults.py REMOVAL NOTE), which the browse
-    // guard of ADR-0077 sets, so CONFIG_FACTS refuses to start it; installs stay on v0.22.5 until that guard is moved to the
-    // new browser (ADR-0033 amendment 2026-11-03).
-    const NEWEST_CHECKED = '0.22.5';
+    // Highest release verified by Live install. Older accounts keep their own checkout (ADR-0127).
+    const NEWEST_CHECKED = '1.1.1';
 
     /**
      * The release tag of a complete checkout Pikkumies can never start, '' for any other tree: an unmodified checkout of the
@@ -535,6 +532,7 @@ class HermesInstall
             return $fail("uv found no bootstrap Python $py");
         }
         $pm = [$boot, '-m', 'pm.cli', 'install'];
+        // pm/defaults.py carries the old agent-browser opt-out forward to Chromium.
         foreach ($optionalTools ? [] : self::OPTIONAL_TOOLS as $name) {
             array_push($pm, '--without', $name);
         }
@@ -833,7 +831,7 @@ class HermesInstall
     public static function missingConfigKeys($src = null, ?array $facts = null)
     {
         $src = $src !== null ? $src : self::sourceDir();
-        $facts = $facts !== null ? $facts : self::configFacts();
+        $facts = $facts !== null ? $facts : self::configFacts($src);
         $missing = [];
         foreach ($facts as $key => $fact) {
             if (strpos((string) @file_get_contents($src . '/' . $fact[0]), $fact[1]) === false) {
@@ -860,12 +858,6 @@ class HermesInstall
     }
 
     /**
-     * The checks a changed checkout must pass before Hermes starts on it: every config key we set still
-     * exists, the managed settings layer is there and refuses a pinned key, and the delete guard still blocks `mkfs`
-     * through Hermes' own hook runner. HermesConfig::env() must already be in the environment. $prefix: e.g. setpriv for an unattended caller.
-     * Returns the problems, [] when it passed.
-     */
-    /**
      * Removes hook-check payloads whose process is gone. verify() deletes its own payload after the check, but a check
      * killed first (a watchdog reboot, SIGKILL) leaves it behind, and a host under a load storm collects them by the thousand.
      */
@@ -886,6 +878,33 @@ class HermesInstall
         return is_dir('/proc') ? file_exists('/proc/' . $pid) : true;
     }
 
+    const BROWSER_BLOCK = 'Pikkumies requires its isolated browser';
+
+    /** Exercise the actual hook chain with inert input. The test command never executes the tool. */
+    private static function hookCheck(array $prefix, $bin, $tool, array $args)
+    {
+        $payload = self::localDir() . '/hook-check-' . getmypid() . '.json';
+        $json = json_encode(['args' => $args], JSON_UNESCAPED_SLASHES);
+        if ($bin === '' || @file_put_contents($payload, $json) !== strlen($json)) {
+            return [null, '', ''];
+        }
+        $argv = array_merge(['timeout', '-k', '10', '300'], $prefix, [$bin, 'hooks', 'test', 'pre_tool_call', '--for-tool', $tool, '--payload-file', $payload]);
+        $since = gmdate('Y-m-d\TH:i:s\Z');
+        $out = [];
+        try {
+            exec(implode(' ', array_map('escapeshellarg', $argv)) . ' 2>&1', $out, $code);
+            return [$code, implode("\n", $out), $since];
+        } finally {
+            @unlink($payload);
+        }
+    }
+
+    /**
+     * The checks a changed checkout must pass before Hermes starts on it: every config key we set still
+     * exists, the managed settings layer is there and refuses a pinned key, and the delete guard still blocks `mkfs`
+     * through Hermes' own hook runner. HermesConfig::env() must already be in the environment. $prefix: e.g. setpriv for an unattended caller.
+     * Returns the problems, [] when it passed.
+     */
     public static function verify(array $prefix = [])
     {
         $problems = [];
@@ -897,24 +916,23 @@ class HermesInstall
         }
         $bin = self::bin();
         self::sweepHookChecks();
-        $payload = self::localDir() . '/hook-check-' . getmypid() . '.json';
-        $json = json_encode(['args' => ['command' => 'mkfs.ext4 /tmp/pikkumies-hook-check']], JSON_UNESCAPED_SLASHES);
-        if ($bin === '' || @file_put_contents($payload, $json) !== strlen($json)) {
-            $problems[] = 'could not run the delete guard check';
-            return $problems;
+        list($code, $text, $since) = self::hookCheck($prefix, $bin, 'terminal', ['command' => 'mkfs.ext4 /tmp/pikkumies-hook-check']);
+        if ($code === null) {
+            return array_merge($problems, ['could not run the delete guard check']);
         }
-        $argv = array_merge(['timeout', '-k', '10', '300'], $prefix, [$bin, 'hooks', 'test', 'pre_tool_call', '--for-tool', 'terminal', '--payload-file', $payload]);
-        $out = [];
-        $since = gmdate('Y-m-d\TH:i:s\Z');
-        exec(implode(' ', array_map('escapeshellarg', $argv)) . ' 2>&1', $out, $code);
-        @unlink($payload);
-        $text = implode("\n", $out);
         // The answer is the first block of the units (HookAnswers::mergePreToolCall), so on a slow machine a unit that
         // failed closed before the guard answered names itself instead. Then the guard's own row in the hook log says it blocked.
         if ($code === 124 || $code === 137) {
             $problems[] = 'the delete guard check timed out (`hermes hooks test`, exit ' . $code . ')';
         } elseif (strpos($text, '"action": "block"') === false || (strpos($text, self::GUARD_BLOCK) === false && !self::guardLoggedBlock($since))) {
             $problems[] = 'the delete guard did not block mkfs in `hermes hooks test` (exit ' . $code . ')';
+        }
+        if (self::splitHooks(self::treeDir())) {
+            list($code, $text) = self::hookCheck($prefix, $bin, 'browser_exec', ['code' => 'pass']);
+            if ($code === null || $code === 124 || $code === 137 || strpos($text, '"action": "block"') === false
+                || strpos($text, self::BROWSER_BLOCK) === false) {
+                $problems[] = 'the isolated browser guard did not block browser_exec in `hermes hooks test`';
+            }
         }
         // The pins are applied: Hermes refuses to change one. A user config.yaml that does not parse is the user's
         // file to fix (doctor says where the copies are), not a reason to refuse Hermes (ADR-0062).
@@ -959,14 +977,37 @@ class HermesInstall
     /** What verify() checks, as one id. */
     public static function checksId()
     {
-        return substr(sha1(json_encode([self::configFacts(), self::LAYER_FACTS, self::GUARD_BLOCK, self::MANAGED_REFUSAL])), 0, 12);
+        $facts = self::configFacts();
+        $checks = [$facts, self::LAYER_FACTS, self::GUARD_BLOCK, self::MANAGED_REFUSAL];
+        if (isset($facts['browser_exec'])) {
+            $checks[] = self::BROWSER_BLOCK;
+        }
+        return substr(sha1(json_encode($checks)), 0, 12);
     }
 
-    public static function configFacts()
+    public static function splitHooks($src)
+    {
+        return is_file($src . '/agent/shell_hooks/spec.py');
+    }
+
+    public static function configFacts($src = null)
     {
         $facts = self::CONFIG_FACTS;
         if (Eternal::enabled()) {
             $facts['session.terminal_continue'] = ['hermes_cli/config_defaults.py', '"terminal_continue":'];
+        }
+        // Hermes 1.x split shell hooks into a package and moved the configuration readers.
+        // Select a whole layout so stale compatibility shims cannot satisfy missing modern checks.
+        if (self::splitHooks($src ?? self::treeDir())) {
+            $facts['approvals.mode'][0] = 'approval/context.py';
+            $facts['security.protected_instruction_files'][0] = 'tools/builtin/files/guards.py';
+            $facts['hooks.*.fail_closed'][0] = 'agent/shell_hooks/spec.py';
+            unset($facts['browser.restrict_evaluate']);
+            $facts['browser_exec'] = ['tools/browser_use_cli.py', 'name="browser_exec"'];
+            $facts['browser-use'] = ['tools/browser_use_cli.py', 'toolset="browser-use"'];
+            if (isset($facts['session.terminal_continue'])) {
+                $facts['session.terminal_continue'] = ['hermes_cli/terminal_breadcrumbs.py', 'SessionSection.from_config(load_config()).terminal_continue'];
+            }
         }
         return $facts;
     }
