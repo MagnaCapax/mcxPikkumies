@@ -36,6 +36,10 @@ jobs:
   install:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [fresh, upgrade]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,6 +49,11 @@ jobs:
           php-version: '8.2'
           extensions: curl, posix, json
           coverage: none
+      - name: Prepare a previous release for the upgrade test
+        if: matrix.start == 'upgrade'
+        run: |
+          mkdir -p pikkumies/include pikkumies/local
+          php -r 'require "pikkumies/lib/HermesInstall.php"; HermesInstall::$root = realpath("pikkumies"); exit(HermesInstall::build("v0.22.5"));'
       - name: Install without prompts
         env: &offline
           PIKKUMIES_KEY: fixture-key
@@ -55,7 +64,8 @@ jobs:
           php pikkumies/bin/pikkumies install --name=CI --accept-terms --telemetry=off < /dev/null
           test -s pikkumies/local/hermes-managed/config.yaml
       - name: Wait for the Hermes build
-        run: &waitForBuild |
+        if: matrix.start == 'fresh'
+        run: |
           for i in $(seq 1 180); do
             grep -qE ': ready|failed' pikkumies/local/install.log 2>/dev/null && break
             sleep 10
@@ -73,42 +83,18 @@ jobs:
       - name: Hermes starts through Pikkumies (start check included)
         env: *offline
         run: php pikkumies/bin/pikkumies run skills list < /dev/null
-      - name: Update through Pikkumies and check the browser guard
-        id: update
-        env: *offline
-        shell: bash
-        run: |
-          git -C pikkumies/hermes rev-parse HEAD > "$RUNNER_TEMP/checked"
-          if php pikkumies/bin/pikkumies run update --yes < /dev/null > "$RUNNER_TEMP/update" 2>&1; then
-            cat "$RUNNER_TEMP/update"
-            exit 0
-          else
-            status=$?
-            cat "$RUNNER_TEMP/update"
-            test "$status" = 1
-          fi
-          # ADR-0077: the upstream updater can cross the last supported browser release.
-          grep -F 'Update complete!' "$RUNNER_TEMP/update"
-          grep -F 'Hermes no longer has the config key browser.restrict_evaluate' "$RUNNER_TEMP/update"
-          grep -F 'run `pikkumies install` to rebuild Hermes' "$RUNNER_TEMP/update"
-          if php pikkumies/bin/pikkumies run skills list < /dev/null > "$RUNNER_TEMP/refusal"; then exit 1; fi
-          grep -F 'browser.restrict_evaluate' "$RUNNER_TEMP/refusal"
-          echo 'rebuild=true' >> "$GITHUB_OUTPUT"
-      - name: Reinstall the checked release after a refused upgrade
-        if: steps.update.outputs.rebuild == 'true'
+      - name: Update the previous release through Pikkumies
+        if: matrix.start == 'upgrade'
         env: *offline
         run: |
-          mv pikkumies/local/install.log "$RUNNER_TEMP/first-install.log"
-          php pikkumies/bin/pikkumies install --name=CI --accept-terms --telemetry=off < /dev/null
-      - name: Wait for recovery
-        if: steps.update.outputs.rebuild == 'true'
-        run: *waitForBuild
-      - name: Verify the resulting checkout starts and stays clean
+          test "$(git -C pikkumies/hermes describe --tags --exact-match)" = v0.22.5
+          php pikkumies/bin/pikkumies run update --yes < /dev/null
+      - name: Require the checked release and a working CLI
         env: *offline
         run: |
-          if [ "${{ steps.update.outputs.rebuild }}" = true ]; then
-            test "$(git -C pikkumies/hermes rev-parse HEAD)" = "$(cat "$RUNNER_TEMP/checked")"
-          fi
+          expected=$(php -r 'require "pikkumies/lib/HermesInstall.php"; echo "v", HermesInstall::NEWEST_CHECKED;')
+          git -C pikkumies/hermes describe --tags --exact-match
+          test "$(git -C pikkumies/hermes describe --tags --exact-match)" = "$expected"
           php pikkumies/bin/pikkumies run skills list < /dev/null
           php pikkumies/bin/pikkumies doctor
           test -z "$(git -C pikkumies/hermes status --porcelain)"
@@ -117,3 +103,13 @@ jobs:
           test "$shim" -ef pikkumies/bin/hermes
           if "$shim" skills list; then exit 1; else test "$?" = 2; fi
           php -r 'foreach (glob("pikkumies/lib/*.php") as $lib) require_once $lib; exit(HermesInstall::pathLaunchers(getenv("HOME")) ? 1 : 0);'
+      - name: Complete a one-shot request through the installed harness
+        env: *offline
+        shell: bash
+        run: |
+          php -S 127.0.0.1:18765 tests/fixtures/hermesChat.php &
+          server=$!
+          trap 'kill "$server"' EXIT
+          export PIKKUMIES_ENDPOINT=http://127.0.0.1:18765/v1
+          timeout 120 php pikkumies/bin/pikkumies "Reply with the readiness marker" < /dev/null | tee "$RUNNER_TEMP/answer"
+          grep -F HarnessReady "$RUNNER_TEMP/answer"
