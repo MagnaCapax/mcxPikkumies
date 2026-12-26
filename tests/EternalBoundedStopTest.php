@@ -218,30 +218,32 @@ return [
         if (!function_exists('pcntl_signal')) {
             skip('needs pcntl');
         }
-        $uid = function_exists('posix_geteuid') ? posix_geteuid() : getmyuid();
-        $others = [];
-        foreach ((array) glob('/proc/[0-9]*', GLOB_ONLYDIR) as $dir) {
-            $pid = (int) substr($dir, 6);
-            if (@fileowner($dir) !== $uid && $pid > 1 && OwnProcs::started($pid, '/proc') !== null) {
-                $others[$pid] = OwnProcs::started($pid, '/proc');
-            }
-        }
-        $others[1] = OwnProcs::started(1, '/proc');
-        $mine = [getmypid() => OwnProcs::started(getmypid(), '/proc')];
+        // Other users' short-lived jobs may exit on their own. Watch init, this runner and
+        // a sibling in a separate session. The synthetic tree above also asserts the UID filter.
+        $others = [1 => OwnProcs::started(1), getmypid() => OwnProcs::started(getmypid())];
         $root = boundedStopFixture(BOUNDED_STOP_STUBBORN);
         $process = null;
+        $sibling = proc_open('exec setsid sleep 90', [], $pipes);
+        check(is_resource($sibling), 'could not start a separate session');
         try {
-            testWithEnv(['HOME' => $root . '/home', 'PIKKUMIES_KEY' => 'fixture-key'], function () use ($root, &$process, $others, $mine) {
+            $pid = proc_get_status($sibling)['pid'];
+            for ($i = 0; $i < 100 && posix_getsid($pid) !== $pid; $i++) {
+                usleep(10000);
+            }
+            $others[$pid] = OwnProcs::started($pid);
+            check($others[$pid] !== null && posix_getsid($pid) === $pid, 'sibling did not enter its own session');
+            testWithEnv(['HOME' => $root . '/home', 'PIKKUMIES_KEY' => 'fixture-key'], function () use ($root, &$process, $others) {
                 $process = boundedStopStart($root);
                 posix_kill(proc_get_status($process)['pid'], SIGTERM);
                 boundedStopWait($process, EternalChild::GRACE * 3);
                 check(!proc_get_status($process)['running'], 'the resident did not end');
-                foreach ($others + $mine as $pid => $start) {
+                foreach ($others as $pid => $start) {
                     check(OwnProcs::started($pid, '/proc') === $start, "process $pid (not part of the window) was ended or replaced by the stop");
                 }
-                fwrite(STDERR, sprintf("[measured] %d foreign processes and the test runner itself were still running after the stop\n", count($others) + count($mine)));
             });
         } finally {
+            proc_terminate($sibling);
+            proc_close($sibling);
             boundedStopClean($root, $process);
         }
     },
