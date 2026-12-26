@@ -221,7 +221,14 @@ return [
     'hermes contract: the installed source still behaves the way the design relies on' => function () {
         $src = testHermesSource();
         $split = HermesInstall::splitHooks($src);
-        $missing = HermesInstall::missingConfigKeys($src);
+        // Also exercise the PMSS terminal-session reader on runners without the host marker.
+        $marker = Eternal::$hostMarker;
+        try {
+            Eternal::$hostMarker = __FILE__;
+            $missing = HermesInstall::missingConfigKeys($src);
+        } finally {
+            Eternal::$hostMarker = $marker;
+        }
         check(!$missing, 'missing runtime keys: ' . implode(', ', $missing));
         $facts = [
             'agent/skill_utils.py' => ['"SKILL.md" in files', 'SKILL_PROMPT_DESC_LIMIT = 60'],            // ADR-0015: exact file name; 60-char index

@@ -3,7 +3,7 @@
 ## Metadata
 - Author: Codex
 - Date: 2026-12-26
-- Status: Accepted. Amends ADR-0033 and ADR-0077.
+- Status: Accepted. Amends [ADR-0033](0033-vanilla-hermes-git-checkout-updated-separately.md) and [ADR-0077](0077-isolated-browser-in-a-private-network-namespace.md).
 
 ## Context
 Hermes 1.1.1 moved the approval, file guard, hook and terminal session readers.

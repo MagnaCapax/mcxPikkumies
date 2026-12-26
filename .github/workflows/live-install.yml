@@ -1,11 +1,15 @@
 name: Live install
 
 # A real install against upstream Hermes (network: GitHub and the package mirrors Hermes uses).
-# Not on every push: weekly, on demand and when this workflow changes. No secrets, no provider key (ADR-0033: the live check).
+# Weekly, on demand and on harness integration changes. No secrets or provider key (ADR-0127).
 on:
   push:
     branches: [ main ]
-    paths: [ '.github/workflows/live-install.yml' ]
+    paths:
+      - '.github/workflows/live-install.yml'
+      - 'pikkumies/lib/HermesInstall.php'
+      - 'pikkumies/lib/HermesConfig.php'
+      - 'tests/fixtures/hermesChat.php'
   workflow_dispatch:
   schedule:
     - cron: '17 5 * * 1'
