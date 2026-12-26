@@ -87,14 +87,14 @@ jobs:
         if: matrix.start == 'upgrade'
         env: *offline
         run: |
-          test "$(git -C pikkumies/hermes describe --tags --exact-match)" = v0.22.5
+          test "$(git -C pikkumies/hermes rev-parse HEAD)" = "$(git -C pikkumies/hermes rev-parse refs/tags/v0.22.5^{commit})"
           php pikkumies/bin/pikkumies run update --yes < /dev/null
       - name: Require the checked release and a working CLI
         env: *offline
         run: |
           expected=$(php -r 'require "pikkumies/lib/HermesInstall.php"; echo "v", HermesInstall::NEWEST_CHECKED;')
-          git -C pikkumies/hermes describe --tags --exact-match
-          test "$(git -C pikkumies/hermes describe --tags --exact-match)" = "$expected"
+          git -C pikkumies/hermes tag --points-at HEAD
+          test "$(git -C pikkumies/hermes rev-parse HEAD)" = "$(git -C pikkumies/hermes rev-parse "refs/tags/$expected^{commit}")"
           php pikkumies/bin/pikkumies run skills list < /dev/null
           php pikkumies/bin/pikkumies doctor
           test -z "$(git -C pikkumies/hermes status --porcelain)"

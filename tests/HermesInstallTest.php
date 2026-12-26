@@ -204,6 +204,19 @@ function hermesTCompleteAt(array $w, $tag, $drop)
 }
 
 return [
+    'hermes status: prefer an exact stable release even when a canary tag is annotated' => function () {
+        $w = hermesTWorld();
+        try {
+            $tree = hermesTCompleteAt($w, 'v9.0.0', true);
+            hermesTSh('git -C ' . escapeshellarg($tree) . ' -c user.name=t -c user.email=t@t -c tag.gpgsign=false tag -a canary.1-v9.0.0 -m canary');
+            hermesTIn($w, function () {
+                check(HermesInstall::status()['rev'] === 'v9.0.0', 'canary masked a stable tag');
+                check(HermesInstall::refusedNewerRelease() === 'v9.0.0', 'recovery lost the stable release');
+            });
+        } finally {
+            testRmTree($w['t']);
+        }
+    },
     'hermes release: the newest stable vX.Y.Z tag, never a date tag, a canary or a peeled line' => function () {
         $sha = str_repeat('a', 40);
         $out = "$sha\trefs/tags/v2026.9.24\n$sha\trefs/tags/v0.21.7\n$sha\trefs/tags/v0.22.1\n$sha\trefs/tags/v0.22.10^{}\n"

@@ -242,12 +242,12 @@ class HermesInstall
     const DOT_HERMES_BUILT = ['bin' => 'dir', 'bin/hermes' => 'file', 'bin/hermes-acp' => 'file'];
 
     /**
-     * True when the checkout at $dir is the official release $tag with nothing of anyone's added: clean, `describe` is the tag,
+     * True when the checkout at $dir is the official release $tag with nothing of anyone's added: clean, HEAD has the exact tag,
      * and every ignored path is build output (BUILD_OUTPUT_*, git status --ignored). Then the public tag is a full copy of it.
      */
     public static function onlyReleaseAndBuildOutput($dir, $tag)
     {
-        if (is_link($dir) || $tag === '' || self::git(['describe', '--tags', '--exact-match', 'HEAD'], $dir)[1] !== $tag
+        if (is_link($dir) || $tag === '' || self::exactTag($dir) !== $tag
             || !self::originOfficial(self::git(['config', '--get', 'remote.origin.url'], $dir)[1])) {
             return false;
         }
@@ -738,7 +738,7 @@ class HermesInstall
             }
             // Only an aside that passed the check gets this name, so one a removal left part-way is finished.
             if (substr($aside, -9) !== '.deleting') {
-                $tag = file_exists($aside . '/.git') ? self::git(['describe', '--tags', '--exact-match', 'HEAD'], $aside)[1] : '';
+                $tag = file_exists($aside . '/.git') ? self::exactTag($aside) : '';
                 if (!self::onlyReleaseAndBuildOutput($aside, $tag) || !@rename($aside, $aside . '.deleting')) {
                     continue;
                 }
@@ -813,12 +813,28 @@ class HermesInstall
         return $code === 0 && preg_match('/^[0-9a-f]{40,64}$/', $sha) ? $sha : '';
     }
 
+    /** The same commit can carry canary, RC and stable tags. Prefer its newest exact release, including an unsupported one. */
+    private static function exactTag($dir)
+    {
+        list($code, $out) = self::git(['tag', '--points-at', 'HEAD', '--sort=-version:refname'], $dir);
+        if ($code !== 0) {
+            return '';
+        }
+        $tags = explode("\n", $out);
+        foreach ($tags as $tag) {
+            if (preg_match(self::STABLE_TAG_RE, $tag)) {
+                return $tag;
+            }
+        }
+        return $tags[0];
+    }
+
     /** For doctor: tag or branch, short commit, clean work tree, origin. No fetch. */
     public static function status()
     {
         $dir = self::treeDir();
-        list($code, $rev) = self::git(['describe', '--tags', '--exact-match', 'HEAD'], $dir);
-        if ($code !== 0 || $rev === '') {
+        $rev = self::exactTag($dir);
+        if ($rev === '') {
             list($code, $rev) = self::git(['symbolic-ref', '--short', '-q', 'HEAD'], $dir);
             $rev = $code === 0 && $rev !== '' ? $rev : 'detached';
         }
